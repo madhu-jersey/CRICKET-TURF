@@ -494,3 +494,17 @@ test("SEC-61 if the price changes after the grid loaded, the customer sees 'Pric
     await setCricketPrices(owner, courtId, [800, 1200], [1000, 1400]);
   }
 });
+
+test("SEC-65 unknown /api paths get a locked-down CSP; every response sets Cross-Origin-Resource-Policy", async ({ request }) => {
+  for (const path of ["/api", "/api/does-not-exist"]) {
+    const r = await request.get(`${BASE}${path}`);
+    expect(r.status(), path).toBe(404);
+    expect(r.headers()["content-security-policy"], path).toContain("default-src 'none'");
+    expect(r.headers()["content-security-policy"], path).toContain("frame-ancestors 'none'");
+  }
+  for (const path of ["/", "/robots.txt", "/sitemap.xml", "/api/health"]) {
+    expect((await request.get(`${BASE}${path}`)).headers()["cross-origin-resource-policy"], path).toBe("same-origin");
+  }
+  // Pages keep their nonce CSP from proxy.ts (not replaced by the API policy).
+  expect((await request.get(`${BASE}/`)).headers()["content-security-policy"]).toContain("'nonce-");
+});

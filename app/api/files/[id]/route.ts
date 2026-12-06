@@ -38,7 +38,6 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       "X-Content-Type-Options": "nosniff",
       // Opened directly, the image can't run anything or be framed.
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'",
-      "Cross-Origin-Resource-Policy": "same-origin",
     },
   });
 }
