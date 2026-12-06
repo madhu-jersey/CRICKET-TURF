@@ -16,9 +16,12 @@ export async function api<T>(url: string, init: RequestInit & { json?: unknown }
       cache: "no-store",
     });
   } catch {
+    // A request cancelled on purpose (AbortController) is not an offline error. [SEC-67]
+    if (rest.signal?.aborted) throw new ApiError("ABORTED", "Request cancelled", 0);
     throw new ApiError("NETWORK", "You seem to be offline. Check your connection and try again.", 0);
   }
   const data = (await res.json().catch(() => ({}))) as T & ApiErrorBody;
+  if (rest.signal?.aborted) throw new ApiError("ABORTED", "Request cancelled", 0);
   if (!res.ok) throw new ApiError(data.error?.code ?? "INTERNAL", data.error?.message ?? "Something went wrong. Please try again.", res.status);
   return data;
 }

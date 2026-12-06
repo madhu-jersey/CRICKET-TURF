@@ -49,13 +49,16 @@ test("cancel with refund (more than 2 hours ahead)", async ({ page }, info) => {
 });
 
 test("slot that is already held shows as booked to others", async ({ page, browser }, info) => {
-  const { code, time } = await bookThroughReview(page, info, { dateIndex: 4 });
+  // --repeat-each reuses one server database: spread repeats over days so no day fills up
+  // (a full day shows "No free time" instead of the grid). A normal run uses day 4.
+  const dateIndex = 4 + (info.repeatEachIndex % 8);
+  const { code, time } = await bookThroughReview(page, info, { dateIndex });
   expect(code).toMatch(/^BBA-/);
   // A second visitor sees the held slot as Booked.
   const other = await browser.newContext();
   const p2 = await other.newPage();
   await p2.goto("/book?sport=cricket");
-  await p2.locator('section[aria-labelledby="h-date"] button').nth(4).click();
+  await p2.locator('section[aria-labelledby="h-date"] button').nth(dateIndex).click();
   await expect(p2.locator(`button[data-time="${time}"]`)).toHaveAttribute("data-state", "BOOKED");
   await other.close();
 });

@@ -19,7 +19,9 @@ export const GET = handle(async (req: Request) => {
   const { courtId, date } = q.parse({ courtId: url.searchParams.get("courtId"), date: url.searchParams.get("date") });
   const a = await getCachedAvailability(courtId, date);
   return NextResponse.json(
-    { courtId, date, dayType: a.dayType, slotMinutes: a.court.slotMinutes, slots: a.slots, serverTime: new Date().toISOString() },
+    // courtId/date are what the grid was actually built for (not just echoed from the query), so the
+    // browser can drop any answer that doesn't match the court and day now selected. [SEC-67]
+    { courtId: a.court.id, date: a.dateKey, dayType: a.dayType, slotMinutes: a.court.slotMinutes, slots: a.slots, serverTime: new Date().toISOString() },
     { headers: { "Cache-Control": "no-store" } },
   );
 });

@@ -508,3 +508,19 @@ test("SEC-65 unknown /api paths get a locked-down CSP; every response sets Cross
   // Pages keep their nonce CSP from proxy.ts (not replaced by the API policy).
   expect((await request.get(`${BASE}/`)).headers()["content-security-policy"]).toContain("'nonce-");
 });
+
+test("SEC-67 both availability endpoints say which court and IST date they built the grid for", async () => {
+  const owner = await adminCtx("owner@demo.com");
+  const courtId = await cricketCourtId(owner);
+  const date = istDate(2);
+  const anon = await pwRequest.newContext({ baseURL: BASE });
+  const pub = await (await anon.get(`/api/availability?courtId=${courtId}&date=${date}`)).json();
+  expect(pub.courtId).toBe(courtId);
+  expect(pub.date).toBe(date);
+  expect(Array.isArray(pub.slots)).toBe(true);
+  const adm = await (await owner.get(`/api/admin/availability?courtId=${courtId}&date=${date}`)).json();
+  expect(adm.courtId).toBe(courtId);
+  expect(adm.date).toBe(date);
+  expect(Array.isArray(adm.slots)).toBe(true);
+  await anon.dispose();
+});

@@ -10,5 +10,6 @@ export const GET = adminRoute("STAFF", async (req) => {
   const u = new URL(req.url).searchParams;
   const { courtId, date } = z.object({ courtId: idSchema, date: dateKeySchema }).parse({ courtId: u.get("courtId"), date: u.get("date") });
   const a = await loadAvailability(await getDb(), courtId, date, new Date(), { admin: true });
-  return NextResponse.json({ slots: a.slots });
+  // Same shape as the public endpoint: what the grid was built for, so stale answers can be dropped. [SEC-67]
+  return NextResponse.json({ courtId: a.court.id, date: a.dateKey, dayType: a.dayType, slots: a.slots });
 });
