@@ -221,7 +221,7 @@ describe("new customer offer", () => {
   });
 
   it("seeded customers with past bookings don't get it; the owner can switch it off", async () => {
-    const [c] = await db.select().from(schema.customers).where(eq(schema.customers.phone, "+919848012345"));
+    const [c] = await db.select().from(schema.customers).where(eq(schema.customers.phone, "+919000000010"));
     const past = await db.select().from(schema.bookings).where(and(eq(schema.bookings.customerId, c.id), eq(schema.bookings.status, "COMPLETED")));
     if (past.length) expect((await hold({ phone: c.phone, times: ["19:00"] })).discount).toBe(0);
     await db.update(schema.settings).set({ newCustomerDiscountPercent: 0 });

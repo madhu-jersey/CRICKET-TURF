@@ -2,9 +2,9 @@
  * Owner account tools for a live database (no seed needed). Uses DATABASE_URL from the environment
  * or .env. [SEC-53]
  *
- *   npm run admin:create -- --email owner@venue.in --name "Venue Owner" --phone +919812345678 [--force]
+ *   npm run admin:create -- --email owner@example.com --name "Venue Owner" --phone +91XXXXXXXXXX [--force]
  *   npm run admin:remove-demo
- *   npm run admin:recover -- --email owner@venue.in [--phone +919812345678]
+ *   npm run admin:recover -- --email owner@example.com [--phone +91XXXXXXXXXX]
  *
  * admin:create asks for the password without showing it (or reads one line from stdin when piped).
  */

@@ -23,7 +23,7 @@ export async function createOwner(input: { email: string; name: string; phone: s
   const name = input.name.trim();
   if (name.length < 2 || name.length > 50) throw new ToolError("Name must be 2–50 characters.");
   const phone = normalizeIndianPhone(input.phone);
-  if (!phone) throw new ToolError("Phone must be an Indian mobile number, e.g. +919812345678.");
+  if (!phone) throw new ToolError("Phone must be an Indian mobile number, e.g. +91 followed by 10 digits.");
   const problem = passwordProblem(input.password, email);
   if (problem) throw new ToolError(problem);
   const owners = await db.select({ email: schema.adminUsers.email }).from(schema.adminUsers).where(and(eq(schema.adminUsers.role, "OWNER"), eq(schema.adminUsers.isActive, true)));
@@ -74,7 +74,7 @@ export async function recoverAdmin(input: { email: string; phone?: string }, act
   let phone = u.phone;
   if (input.phone) {
     phone = normalizeIndianPhone(input.phone);
-    if (!phone) throw new ToolError("Phone must be an Indian mobile number, e.g. +919812345678.");
+    if (!phone) throw new ToolError("Phone must be an Indian mobile number, e.g. +91 followed by 10 digits.");
   }
   const temp = temporaryPassword();
   const now = new Date();

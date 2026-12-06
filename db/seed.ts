@@ -19,22 +19,23 @@ function prng(seed: number) {
   };
 }
 
+// Demo customers use the placeholder series 90000 000xx (never real numbers; the repo is public).
 const CUSTOMERS: [string, string][] = [
-  ["Ravi Teja", "9848012345"],
-  ["Sai Kiran", "9866123456"],
-  ["Lakshmi Prasanna", "9701234567"],
-  ["Venkatesh Varma", "9912345678"],
-  ["Anil Kumar", "9989123456"],
-  ["Pavan Kalyan R", "9550123456"],
-  ["Harsha Vardhan", "9440123456"],
-  ["Divya Sri", "9963123456"],
-  ["Mahesh Babu K", "9676123456"],
-  ["Srinivas Raju", "9391123456"],
-  ["Keerthi Reddy", "9030123456"],
-  ["Naveen Chowdary", "8885123456"],
-  ["Bhavana M", "8977123456"],
-  ["Rajesh Naidu", "7702123456"],
-  ["Suresh Gupta", "6301123456"],
+  ["Ravi Teja", "9000000010"],
+  ["Sai Kiran", "9000000011"],
+  ["Lakshmi Prasanna", "9000000012"],
+  ["Venkatesh Varma", "9000000013"],
+  ["Anil Kumar", "9000000014"],
+  ["Pavan Kalyan R", "9000000015"],
+  ["Harsha Vardhan", "9000000016"],
+  ["Divya Sri", "9000000017"],
+  ["Mahesh Babu K", "9000000018"],
+  ["Srinivas Raju", "9000000019"],
+  ["Keerthi Reddy", "9000000020"],
+  ["Naveen Chowdary", "9000000021"],
+  ["Bhavana M", "9000000022"],
+  ["Rajesh Naidu", "9000000023"],
+  ["Suresh Gupta", "9000000024"],
 ];
 
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

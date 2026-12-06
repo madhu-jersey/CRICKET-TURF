@@ -139,7 +139,7 @@ Set `MESSAGING_PROVIDER=bsp`, `BSP_API_URL`, `BSP_API_KEY` (and `BSP_AUTH_HEADER
 
 1. **Database.** Create a Supabase project (or any Postgres). Apply migrations with `DATABASE_URL=<url> npm run deploy:migrate` — it takes an advisory lock so two runs can't overlap, and never seeds. Or run the **migrate-production** GitHub Action (Actions → migrate-production → Run workflow, type `migrate production`); it uses the `PRODUCTION_DATABASE_URL` secret of the `production` environment ([`.github/workflows/migrate-production.yml`](.github/workflows/migrate-production.yml)). Never run `db:seed` on a live database.
 2. **Owner account** (with `DATABASE_URL` pointing at the live database):
-   - `npm run admin:create -- --email you@venue.in --name "Your Name" --phone +919812345678` — asks for the password without showing it (10+ characters, not common, not your email). Refuses if an active owner exists, unless `--force`.
+   - `npm run admin:create -- --email you@example.com --name "Your Name" --phone +91XXXXXXXXXX` — asks for the password without showing it (10+ characters, not common, not your email). Refuses if an active owner exists, unless `--force`.
    - `npm run admin:remove-demo` — deactivates `owner@demo.com` and `staff@demo.com` if they exist.
    - Sign in once: a login code goes to the phone, and 10 recovery codes are shown — save them.
 3. **Vercel.** Import the repo and add the environment variables (section above and [`.env.example`](.env.example)). Then deploy.

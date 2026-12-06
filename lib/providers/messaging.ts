@@ -8,7 +8,7 @@ import { maskForLog } from "@/lib/security";
 import { orderedParams, type TemplateName } from "@/lib/messaging/templates";
 
 export type OutgoingMessage = {
-  to: string; // E.164, e.g. +919876543210
+  to: string; // E.164, e.g. +91XXXXXXXXXX
   template: TemplateName;
   language: "en" | "te";
   params: Record<string, string>;
