@@ -26,9 +26,11 @@ jobs:
   unit:
     name: Unit / integration / security (Vitest, PGlite)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - run: npm run typecheck
@@ -37,6 +39,7 @@ jobs:
   concurrency:
     name: Concurrency + full suite on real Postgres 17
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:17
@@ -50,8 +53,9 @@ jobs:
     env:
       TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/bba_test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - run: npm run test:concurrency
@@ -60,60 +64,87 @@ jobs:
   e2e:
     name: Playwright (e2e + HTTP security)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: playwright-traces, path: test-results/, retention-days: 7 }
 
   secrets:
     name: Secret scan (gitleaks, full history)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0, persist-credentials: false }
       - name: gitleaks
         run: |
-          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz | tar -xz gitleaks
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks git --redact --verbose --report-format sarif --report-path gitleaks.sarif .
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: gitleaks, path: gitleaks.sarif, if-no-files-found: ignore }
 
   sast:
     name: Semgrep (fails on ERROR)
     runs-on: ubuntu-latest
-    container: { image: semgrep/semgrep }
+    timeout-minutes: 15
+    container: { image: "semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d" }
     steps:
-      - uses: actions/checkout@v4
-      - run: >-
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      # Scan at every severity so WARNING/INFO findings land in the report for review, but fail the
+      # build only on ERROR-level results. (Previously --severity ERROR meant warnings were never
+      # collected at all.)
+      - name: semgrep (all severities → semgrep.sarif)
+        run: >-
           semgrep scan --config p/nextjs --config p/typescript --config p/secrets --config p/owasp-top-ten
-          --severity ERROR --error --sarif --output semgrep.sarif
+          --sarif --output semgrep.sarif
+      - name: fail on ERROR-level results only
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          run = json.load(open("semgrep.sarif"))["runs"][0]
+          levels = {}
+          for r in run["results"]:
+              levels[r.get("level", "warning")] = levels.get(r.get("level", "warning"), 0) + 1
+              print(r.get("level"), r["ruleId"], r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"])
+          print("results by level:", levels)
+          sys.exit(1 if levels.get("error") else 0)
+          PY
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: semgrep, path: semgrep.sarif, if-no-files-found: ignore }
 
   audit:
     name: npm audit (production deps, high+)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm audit --omit=dev --audit-level=high
 
   zap:
     name: OWASP ZAP baseline (against a local build)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     needs: [unit]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
       - run: npm ci
       - name: Start the app (mock providers, embedded DB, port 3100)
@@ -121,13 +152,15 @@ jobs:
           nohup node scripts/e2e-server.mjs > server.log 2>&1 &
           npx --yes wait-on -t 300000 http://localhost:3100
       - name: ZAP baseline
-        uses: zaproxy/action-baseline@v0.14.0
+        uses: zaproxy/action-baseline@7c4deb10e6261301961c86d65d54a516394f9aed # v0.14.0
         with:
           target: http://localhost:3100
           rules_file_name: .zap/rules.tsv
-          cmd_options: "-a -j"
+          # -I: warnings are reported but don't fail; FAIL rules in .zap/rules.tsv do (fail_action).
+          cmd_options: "-a -j -I"
+          fail_action: true
           allow_issue_writing: false
           artifact_name: zap-report
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: zap-server-log, path: server.log, if-no-files-found: ignore }

@@ -1,0 +1,16 @@
+# Weekly dependency updates (security updates are also raised as soon as an advisory appears,
+# once "Dependabot security updates" is on in the repository settings).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: "/"
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Kolkata" }
+    open-pull-requests-limit: 5
+    groups:
+      dev-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Kolkata" }
+    open-pull-requests-limit: 5
