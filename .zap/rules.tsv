@@ -11,7 +11,7 @@
 10021	FAIL	X-Content-Type-Options header missing
 10035	FAIL	Strict-Transport-Security header missing (only on https; local run is http so ZAP will not raise it)
 # Reviewed 19 Nov 2026 from the ZAP report of run 44472885636 (SECURITY_REPORT.md, "CI warnings reviewed"):
-10044	IGNORE	Big redirect: /admin without a session is a Next.js 307 whose body is the public page shell + NEXT_REDIRECT marker (checked: no admin data)
+10044	WARN	Big redirect: /admin without a session is a Next.js 307 whose body is the public page shell + NEXT_REDIRECT marker (checked: no admin data)
 90004	WARN	Cross-Origin-*-Policy: COEP is deliberately unset (require-corp would break Razorpay Checkout, Turnstile and Google Maps embeds); COOP is same-origin-allow-popups on purpose for the Razorpay popup; CORP is now set (SEC-65)
 10094	IGNORE	Base64 disclosure: the matches are the per-request CSP nonce, which is meant to be in the page
 10019	IGNORE	Content-Type missing: only on the 308 trailing-slash redirect (/booking/ -> /booking), which has no body

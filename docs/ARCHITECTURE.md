@@ -522,7 +522,7 @@ sequenceDiagram
    - Loads that weekday's hours, all pricing rules for the court, blocks and bookings overlapping the IST day (`PENDING_PAYMENT`, `CONFIRMED`, `COMPLETED`, `NO_SHOW`), and whether the date is a holiday.
    - `lib/booking/slots.ts › generateSlots()` walks from open to close in `slotDurationMinutes` steps (60 for both sports). Each slot is `PAST` (started), `BLOCKED` (overlaps a block, or no price rule covers it), `BOOKED` (overlaps an active booking; an expired hold counts as free) or `AVAILABLE`.
 5. Invalidation: an entry is valid only while three shared versions are unchanged (SEC-60): `avail:<court>:<day>` (bumped by `invalidateAvailability()` after a hold, a payment outcome other than a plain confirm, a cancel, a walk-in, block creation/deletion and cron expiry), `availcfg:<court>` (bumped by `invalidateCourtConfig()` when pricing, hours, name or active flag change) and `availcfg:all` (bumped by `invalidateAllAvailability()` when holidays or Settings change). So every edit shows on the next poll.
-6. The form re-polls every 30 s (`components/booking/booking-form.tsx`). The hold step re-validates against live data inside its own transaction, so a stale grid can never cause a double booking. If the server's total or advance differs from what the form showed (price edited, or the offer no longer applies), the form shows "Price updated" with the server's amounts and doesn't open payment by itself (SEC-61).
+6. The form re-polls every 30 s (`components/booking/booking-form.tsx`). Both availability endpoints return the `courtId` and IST `date` they built the grid for; `lib/availability-client.ts › answerMatches()` draws an answer only if it is for the court + date selected now (server values first, else what the request asked for). A new request aborts the older one, the grid is stored with its court + date, and an aborted request with nothing newer in flight starts a fresh load, so a late answer never replaces a newer selection and the grid never sticks on loading. The admin walk-in grid works the same way (SEC-67). The hold step re-validates against live data inside its own transaction, so a stale grid can never cause a double booking. If the server's total or advance differs from what the form showed (price edited, or the offer no longer applies), the form shows "Price updated" with the server's amounts and doesn't open payment by itself (SEC-61).
 
 Failure paths: DB error → 500 generic message. Version read failure is not caught in `getCachedAvailability()` (only invalidation swallows errors).
 
@@ -941,7 +941,7 @@ All handlers are in `app/api/**/route.ts`, wrapped by `lib/errors.ts › handle(
 
 | Method + path | Auth | Rate limit | Input | Output / side effects | File |
 |---|---|---|---|---|---|
-| GET `/api/availability` | none | 120/min per IP (fixed window) | `courtId`, `date` | slots, dayType, slotMinutes, serverTime | `app/api/availability/route.ts` |
+| GET `/api/availability` | none | 120/min per IP (fixed window) | `courtId`, `date` | courtId, date (what the grid was built for, SEC-67), slots, dayType, slotMinutes, serverTime | `app/api/availability/route.ts` |
 | GET `/api/session/phone` | none | — | — | `{phone, offerPercent, offerReason}`; sets `bba_dev` if missing | `app/api/session/phone/route.ts` |
 | DELETE `/api/session/phone` | none | — | — | clears `bba_vp` | same |
 | POST `/api/otp/send` | none (+ Turnstile) | 3/15 min per phone; `otpSendPerIpHour`/h per IP; daily caps | `phone` or `bookingCode`, `turnstileToken?`, `fresh?` | sends code, or `{trusted:true}` + `bba_vp` | `app/api/otp/send/route.ts` |
@@ -971,7 +971,7 @@ All handlers are in `app/api/**/route.ts`, wrapped by `lib/errors.ts › handle(
 | PATCH `/api/admin/password` | public | 20/h per IP; 5 tries per code | email, code, newPassword | reset, revoke all sessions | same |
 | PUT `/api/admin/account/phone` | STAFF | — | phone, currentPassword | phone change, bump trustEpoch | `app/api/admin/account/phone/route.ts` |
 | POST `/api/admin/account/recovery-codes` | STAFF | — | currentPassword | 10 new codes, old ones deleted | `app/api/admin/account/recovery-codes/route.ts` |
-| GET `/api/admin/availability` | STAFF | — | courtId, date | admin grid (started slots allowed) | `app/api/admin/availability/route.ts` |
+| GET `/api/admin/availability` | STAFF | — | courtId, date | courtId, date, dayType, admin grid (started slots allowed) | `app/api/admin/availability/route.ts` |
 | POST `/api/admin/walk-in` | STAFF | — | walkInSchema | CONFIRMED booking (+ Payment) | `app/api/admin/walk-in/route.ts` |
 | GET `/api/admin/bookings/[id]` | STAFF | — | — | booking details | `app/api/admin/bookings/[id]/route.ts` |
 | POST `/api/admin/bookings/[id]` | STAFF; refunds OWNER | resend 3/h per booking | `action`: balance_paid, complete, no_show, resend, cancel (refundMode FULL/PARTIAL/NONE, amount, reason), refund (amount), mark_refunded_manually (owner) | per action | same |
@@ -1081,7 +1081,7 @@ Two mechanisms exist:
 
 ### Security headers and CSP
 
-Every response (`next.config.ts › headers()`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=(), payment=(self "https://api.razorpay.com")`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and in production `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`. `/api/*` (except `/api/files/*`) and `/admin/*` get `Cache-Control: no-store`; `/admin/*` also `X-Robots-Tag: noindex, nofollow`. `X-Powered-By` is off and production source maps are off.
+Every response (`next.config.ts › headers()`): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), interest-cohort=(), payment=(self "https://api.razorpay.com")`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and in production `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`. `/api/*` (except `/api/files/*`) and `/admin/*` get `Cache-Control: no-store`; `/admin/*` also `X-Robots-Tag: noindex, nofollow`. `X-Powered-By` is off and production source maps are off. Every response also sends `Cross-Origin-Resource-Policy: same-origin`, and `/api` + `/api/*` (except `/api/files`) send `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` so an HTML 404 under `/api` is locked down too (SEC-65).
 
 Pages get a per-request CSP from `proxy.ts › buildCsp()` (production form; development adds `'unsafe-eval'` to scripts and `ws: wss:` to connect, and drops `upgrade-insecure-requests`):
 
@@ -1250,7 +1250,7 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 | `tests/integration/` | Vitest | Holds, constraint, idempotency, webhooks twice, late payment and auto-refund, walk-in clash, cancellation, OTP limits, reminders | `npm run test:integration` |
 | `tests/security/*.test.ts` | Vitest | Abuse limits (SEC-04…), follow-up controls (SEC-33…40), recovery codes and fresh-OTP refunds (SEC-41, 43) | `npm test` |
 | `tests/concurrency/` | Vitest on real Postgres | True parallel races with overlap proof | `npm run test:concurrency` |
-| `tests/e2e/` | Playwright (desktop Chrome + Pixel 7) | Booking happy path, payment failure/retry, cancel with refund, held slot, offer rule, admin flows, admin pages on mobile with tap-target checks | `npx playwright test` |
+| `tests/e2e/` | Playwright (desktop Chrome + Pixel 7) | Booking happy path, payment failure/retry, cancel with refund, held slot, offer rule, stale slot-grid answers (SEC-67), admin flows, admin pages on mobile with tap-target checks | `npx playwright test` |
 | `tests/security/http.spec.ts` | Playwright (desktop only) | Headers, admin route access matrix, cron auth, payment forgery, tampering, XSS, body size, 2FA, recovery codes, policy propagation, fresh-OTP refunds | `npx playwright test tests/security` |
 
 `npm test` runs every Vitest suite on PGlite. `npm run test:realdb` runs every Vitest suite on real Postgres. **`npm run release:check`** runs typecheck, `test`, `test:realdb`, `test:concurrency` and Playwright, and is required before every deploy. `tests/unit/raw-sql.test.ts` fails if a raw `sql` fragment embeds a JS date (the SEC-48 bug class, SEC-62). Playwright builds into `.next-e2e` and starts an isolated server on port 3100 with a fresh PGlite DB, mock providers and `ADMIN_2FA_REQUIRED=true` (`scripts/e2e-server.mjs`).
@@ -1260,18 +1260,18 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 - PGlite (`tests/support/test-db.ts`, `TEST_DATABASE_URL` unset): in-memory, one connection, so queries never truly overlap. Fast. The 11 real-Postgres tests skip themselves.
 - Real Postgres (`TEST_DATABASE_URL` set, or `scripts/test-concurrency.mjs` starts an embedded Postgres 17): 25-connection pool, a fresh schema per test, and `overlap()` samples `pg_stat_activity` to prove more than one backend was busy at once. The helper refuses hosts outside localhost/127.0.0.1/::1/postgres unless listed in `TEST_DB_ALLOWED_HOSTS`, and refuses a URL equal to `DATABASE_URL`.
 
-### Current counts (19 Nov 2026)
+### Current counts (24 Nov 2026)
 
 | Suite | File(s) | Tests |
 |---|---|---|
-| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2 | 41 |
+| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5 | 49 |
 | Integration | `booking.test.ts` | 26 |
 | Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 12, `hardening-p3.test.ts` 5 | 87 |
 | Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **165** (154 pass + 11 skipped on PGlite; 165/165 on real Postgres) |
-| E2E | `booking.spec.ts` 5, `admin.spec.ts` 1, `admin-panels.spec.ts` 5 | 11 desktop, 10 mobile |
-| HTTP security | `http.spec.ts` | 16 (desktop only) |
-| **Playwright total** | 27 tests × 2 projects | **37 pass, 17 skipped** (desktop-only on mobile) |
+| **Vitest total** | | **173** (162 pass + 11 skipped on PGlite; 173/173 on real Postgres) |
+| E2E | `booking.spec.ts` 5, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 17 desktop, 16 mobile |
+| HTTP security | `http.spec.ts` | 18 (desktop only) |
+| **Playwright total** | 35 tests × 2 projects | **51 pass, 19 skipped** (desktop-only on mobile) |
 
 ### CI (`.github/workflows/security.yml`)
 
@@ -1283,11 +1283,11 @@ Runs on every push, pull request and manual dispatch. Global env forces demo mod
 | `concurrency` | — (postgres:17 service) | race tests or full real-DB suite fail | — |
 | `e2e` | — | any Playwright test fails | `playwright-traces` on failure |
 | `secrets` | — | gitleaks v8.24.3 finds a leak (full history, `fetch-depth: 0`); `.gitleaks.toml` allowlists only reviewed test fixtures, by exact value and file (SEC-64) | `gitleaks.sarif` |
-| `sast` | — | semgrep (`p/nextjs p/typescript p/secrets p/owasp-top-ten`) reports an ERROR | `semgrep.sarif` |
+| `sast` | — | semgrep (`p/nextjs p/typescript p/secrets p/owasp-top-ten`, every severity collected) reports an ERROR-level result | `semgrep.sarif` (all severities) |
 | `audit` | — | `npm audit --omit=dev --audit-level=high` finds high/critical | — |
-| `zap` | `unit` | a FAIL rule in `.zap/rules.tsv` fires during the ZAP baseline against the local build | `zap-report`, `zap-server-log` |
+| `zap` | `unit` | a FAIL rule in `.zap/rules.tsv` fires during the ZAP baseline against the local build (`fail_action: true`; warnings are reported, not failing) | `zap-report`, `zap-server-log` |
 
-All jobs except `zap` run in parallel.
+All jobs except `zap` run in parallel. Every job has `timeout-minutes`; every action is pinned to a full commit SHA (semgrep image by digest, gitleaks tarball by SHA-256); checkouts don't persist credentials; the workflow token is read-only. Dependabot (`.github/dependabot.yml`) proposes npm and Actions updates weekly.
 
 ### Known gaps in test coverage
 

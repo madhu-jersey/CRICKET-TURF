@@ -15,10 +15,10 @@
 | Critical | 1 | 1 | – | – |
 | High | 9 | 9 | – | – |
 | Medium | 24 | 24 | – | – |
-| Low | 21 | 20 | 1 | – |
+| Low | 24 | 23 | 1 | – |
 | Info | – | – | 3 | 1 (Supabase RLS, if used) |
 
-Counts include the follow-up rounds (SEC-33 → SEC-64). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
+Counts include the follow-up rounds (SEC-33 → SEC-67). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
 
 **Overall risk after fixes: Low.** Every Critical, High and Medium issue is fixed and covered by an automated test. The code is **safe to go live once the go-live checklist (§5) is done**. The new startup check refuses to run a live (`DEMO_MODE=false`) server until the critical items are set.
 
@@ -362,6 +362,25 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 
 **Tests (after the hardening round, 19 Nov 2026):** Vitest 165 tests — 154 pass + 11 real-Postgres-only skipped on PGlite, **165/165 on real Postgres 17**; race + deploy-migrate suite 11/11; Playwright **37 pass**, 17 skipped (desktop-only tests on the mobile project). Typecheck clean.
 
+### Public-repository round (SEC-65 → SEC-67)
+
+### SEC-65 — Unknown /api paths had no CSP; no Cross-Origin-Resource-Policy · **Low** · Fixed
+- **Proof:** ZAP (run 44472885636) — `GET /api` returned an HTML 404 without a CSP (`proxy.ts` covers pages only), and pages/robots/sitemap had no CORP.
+- **Fix:** `next.config.ts` sends `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` on `/api` and `/api/*` (except `/api/files`, which keeps its own image CSP) and `Cross-Origin-Resource-Policy: same-origin` on every response.
+- **Tests:** `http.spec.ts › SEC-65`.
+
+### SEC-66 — Public repository hygiene · **Low** · Fixed
+- **Findings:** `.env.production` (and any other `.env.*` except `.env.local`) was not git-ignored; the seed's 15 demo customers used realistic Indian mobile numbers; docs and CLI help used a realistic example number and `venue.in` e-mail addresses. None was known to be a real person's, but in a public repo nothing should look real.
+- **Fix:** `.gitignore` ignores `.env*` except `.env.example`. Seeded customers use the placeholder series 90000 000xx; docs/CLI examples use `+91XXXXXXXXXX` and `example.com`. `tests/unit/placeholders.test.ts` fails if any number outside `tests/` is not from the 90000 series or any e-mail uses a non-reserved domain (with a self-check that it catches the removed values). Numbers inside `tests/` are synthetic fixtures that only ever reach mock providers. **Not rewritten:** git history still contains the old seed numbers (rewriting a public `main` would break every clone; they were never real customer data).
+- **Also for a public repo:** `LICENSE` (all rights reserved), `SECURITY.md` (private reporting), `.github/dependabot.yml` (npm + Actions weekly), every workflow action pinned to a full commit SHA, the semgrep container pinned by digest, the gitleaks download verified by SHA-256, `timeout-minutes` on every job, `persist-credentials: false` on every checkout, top-level `permissions: contents: read`, no `pull_request_target`; `migrate-production` runs only from `main` with a typed confirmation and the `production` environment.
+- **Still to switch on in the repository settings (needs the owner):** secret scanning + push protection, Dependabot alerts + security updates, private vulnerability reporting, branch protection on `main`, fork-PR approval, read-only default `GITHUB_TOKEN`, the `production` environment with a required reviewer.
+
+### SEC-67 — A late slot-grid answer could replace the grid for a newer court or date · **Low** · Fixed
+- **Found by:** the Playwright test `booking.spec.ts › slot that is already held shows as booked to others` failed intermittently in CI (run #5) and passed on retry. The cause was a product bug, not the test.
+- **Root cause:** the booking form and the admin walk-in form fetched `/api/availability` (`/api/admin/availability`) on every court/date change, every 30-second refresh and before submit, and drew **whichever answer arrived last**. A slow answer for the previous date or court could replace the grid for the one now selected. The customer then saw (and could tap) times and prices from another day. The server still refused a taken slot and SEC-61 still caught a price difference, so no wrong booking or charge was possible. But the customer could get a confusing "someone just booked that time" for a slot that had never looked free on the right day.
+- **Fix:** both availability endpoints now return the `courtId` and IST `date` they built the grid for. `lib/availability-client.ts` draws an answer only if it is for the court + date selected now: the server's values first, falling back to what the request asked for. A new request aborts the older one (AbortController). The grid is stored with its court + date and drawn only while that is still the selection, so a court/date change shows the loading placeholder until the matching grid arrives. An aborted request with nothing newer in flight starts a fresh load, so the grid can never stay stuck on loading. "Someone just booked that time" is shown only for a real `SLOT_TAKEN` from the server. A refresh that finds the chosen time gone says "That time is no longer free". The admin schedule and the home-page strip are server-rendered from the URL, so they had no such race; a test confirms quick day changes on the schedule.
+- **Tests:** `tests/unit/availability-client.test.ts` (5); `tests/e2e/stale-grid.spec.ts` on desktop + mobile (slow first load vs a date picked meanwhile, court switch mid-load, a 30-second refresh answer arriving after a date change, an aborted load never leaves the skeleton); `admin-panels.spec.ts › SEC-67` (walk-in grid with a held first answer; schedule quick day changes); `http.spec.ts › SEC-67` (both endpoints echo `courtId` and `date`). The formerly flaky test passed **20/20 runs on desktop and 20/20 on mobile** (`--repeat-each=20`, no retries). Desktop and mobile ran as separate invocations: one test server allows 30 code sends per hour per network (SEC-36), so a single 40-run invocation hits that limit by design. The test now spreads repeats over 8 days so a shared test database never fills one day (a full day correctly shows "No free time" instead of the grid).
+
 ### SEC-28 — Dev dependency advisory (picomatch ReDoS via vitest) · **Low** · Fixed (resolved upstream)
 - Earlier: 5 high advisories in `picomatch` inside the test runner. Re-checked 18 Nov 2026: `npm audit` and `npm audit --omit=dev` both report **0 vulnerabilities**. CI now fails on any high advisory in production dependencies.
 
@@ -447,17 +466,52 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 
 ---
 
+## CI warnings reviewed (19 Nov 2026)
+
+Source: artifacts of the last green run before this review (run 44472885636, `security-hardening` @ c535209), downloaded and read in full.
+
+### Two gaps in the CI setup itself
+
+| Finding | Verdict | Action |
+|---|---|---|
+| **Semgrep collected no warnings at all.** CI ran `--severity ERROR`, so only the 206 ERROR-level rules ran and the SARIF had 0 results. "No warnings" meant "warnings were never looked for". | Real (CI gap) | The job now scans at **every** severity into `semgrep.sarif` and fails only on ERROR-level results (a small Python step). Warnings from the next run are reviewed below. |
+| Semgrep could not parse `app/(site)/privacy/page.tsx` (a bare `&` in JSX text), so that file was **never scanned**. | Real (coverage gap) | Escaped as `&amp;`. |
+| **ZAP could never fail the build.** `zaproxy/action-baseline` defaults to `fail_action: false`; the run reported 10038 "CSP header not set", which `.zap/rules.tsv` marks FAIL, and still passed. | Real (CI gap) | `fail_action: true` with `-I` (warnings are reported, FAIL rules fail the job). |
+
+### ZAP alerts (target: the local e2e build on :3100)
+
+| ID | Alert | Where | Verdict | Action |
+|---|---|---|---|---|
+| 10038 | CSP header not set (Medium) | `GET /api` (HTML 404) | **Real, low** — `proxy.ts` adds the nonce CSP to pages only, so an unknown `/api` path rendered an HTML 404 without one | Fixed (SEC-65): `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` on `/api` and `/api/*` (except `/api/files`, which has its own image CSP). Test: `http.spec.ts › SEC-65` |
+| 90004 | Cross-Origin-Resource-Policy missing (Low) | `/`, `/robots.txt`, `/sitemap.xml` | **Real, low** | Fixed (SEC-65): `Cross-Origin-Resource-Policy: same-origin` on every response (link-preview crawlers fetch server-side, which CORP doesn't affect). Test: `http.spec.ts › SEC-65` |
+| 90004 | Cross-Origin-Embedder-Policy missing (Low) | pages | False positive for this site | Deliberately unset: `require-corp` would break Razorpay Checkout, Turnstile and the Google Maps embed. `.zap/rules.tsv` 90004 → WARN with this reason |
+| 90004 | Cross-Origin-Opener-Policy "invalid" (Low) | pages | False positive | `same-origin-allow-popups` is intentional for the Razorpay popup (same 90004 rule → WARN) |
+| 10055 | CSP: style-src 'unsafe-inline' (Medium) | all pages | Accepted risk (SEC-30) | Already WARN; scripts are nonce-locked |
+| 10044 | Big redirect (Low) | `GET /admin` | False positive | Checked: an anonymous `/admin` is a 307 to `/admin/login` whose 20 KB body is the public page shell + Next.js `NEXT_REDIRECT` marker, no admin data. → WARN (kept visible, so a future redirect that does leak is seen) |
+| 10094 | Base64 disclosure (Info) | every page | False positive | The match is the per-request CSP nonce. → IGNORE |
+| 10019 | Content-Type missing (Info) | `GET /booking/` | False positive | A 308 trailing-slash redirect with no body. → IGNORE |
+| 120000 | Information in sessionStorage (Info) | `/`, `/book` | Accepted | `bba-booking-form` holds the customer's own unfinished form (name, phone, slot, hold) in their own tab; no tokens (session cookies are httpOnly); cleared when the tab closes. → WARN |
+| 90005 | Sec-Fetch-* headers missing (Info) | pages | False positive | These are request headers; the alert is about ZAP's own client. → IGNORE |
+| 10109 | Modern web application (Info) | `/admin` | Informational | Already IGNORE |
+| 10049 | Storable / non-storable content (Info) | many | Expected | Dynamic pages send `no-store`, static assets are immutable. Already IGNORE |
+
+Every override is one rule ID with its own reason in `.zap/rules.tsv`; nothing is ignored globally.
+
+### Semgrep WARNING/INFO findings
+
+**Not reviewed yet.** The first run that collects WARNING/INFO findings is the first CI run after this change; its findings will be listed here.
+
 ## 7. CI pipeline (`.github/workflows/security.yml`)
 
 | Job | What it does | Fails the build when | Local result |
 |---|---|---|---|
 | unit | `npm ci`, typecheck, `npm test` (PGlite) | any test fails | 154 passed, 11 skipped |
 | concurrency | `postgres:17` service; `npm run test:concurrency` and `npm run test:realdb` | any test fails | 11/11 and 165/165 (embedded Postgres 17) |
-| e2e | Playwright desktop + mobile, incl. HTTP security specs | any test fails | 37 passed, 17 skipped (desktop-only) |
+| e2e | Playwright desktop + mobile, incl. HTTP security specs | any test fails | 51 passed, 19 skipped (desktop-only) |
 | secrets | gitleaks over the full history (`fetch-depth: 0`), config `.gitleaks.toml` | any leak found | not run locally; regex scan: 0 hits |
-| sast | semgrep `p/nextjs p/typescript p/secrets p/owasp-top-ten` | any ERROR finding | not run locally |
+| sast | semgrep `p/nextjs p/typescript p/secrets p/owasp-top-ten`, every severity into the SARIF | any ERROR-level result | not run locally |
 | audit | `npm audit --omit=dev --audit-level=high` | high/critical advisory | 0 vulnerabilities |
-| zap | ZAP baseline against a local build, rules in `.zap/rules.tsv` | a FAIL-level rule fires | not run locally |
+| zap | ZAP baseline against a local build, rules in `.zap/rules.tsv` (`fail_action: true`, `-I`) | a FAIL-level rule fires (warnings only reported) | not run locally |
 
 All jobs use mock providers and throwaway databases; no secrets are needed. Reports are uploaded as build artifacts. `.zap/rules.tsv` ignores only informational rules (timestamps, comments in minified bundles) and keeps the `style-src 'unsafe-inline'` finding as a warning (accepted, SEC-30).
 
