@@ -1,16 +1,28 @@
 # Weekly dependency updates (security updates are also raised as soon as an advisory appears,
 # once "Dependabot security updates" is on in the repository settings).
+# cooldown: wait 7 days before proposing a brand-new release, so a malicious or broken one is usually
+# pulled first. It doesn't delay security updates.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: "/"
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Kolkata" }
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     groups:
-      dev-dependencies:
+      production-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+      development-minor-patch:
         dependency-type: development
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: "/"
     schedule: { interval: weekly, day: monday, time: "06:00", timezone: "Asia/Kolkata" }
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]
