@@ -1089,7 +1089,7 @@ Pages get a per-request CSP from `proxy.ts › buildCsp()` (production form; dev
 default-src 'self';
 script-src 'self' 'nonce-<random>' 'strict-dynamic' https://checkout.razorpay.com https://challenges.cloudflare.com;
 style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co;
+img-src 'self' data: blob: https://images.unsplash.com <the host of SUPABASE_URL, if set (SEC-68)>;
 font-src 'self';
 connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://challenges.cloudflare.com;
 frame-src https://api.razorpay.com https://checkout.razorpay.com https://www.google.com https://maps.google.com https://challenges.cloudflare.com;
@@ -1260,18 +1260,18 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 - PGlite (`tests/support/test-db.ts`, `TEST_DATABASE_URL` unset): in-memory, one connection, so queries never truly overlap. Fast. The 11 real-Postgres tests skip themselves.
 - Real Postgres (`TEST_DATABASE_URL` set, or `scripts/test-concurrency.mjs` starts an embedded Postgres 17): 25-connection pool, a fresh schema per test, and `overlap()` samples `pg_stat_activity` to prove more than one backend was busy at once. The helper refuses hosts outside localhost/127.0.0.1/::1/postgres unless listed in `TEST_DB_ALLOWED_HOSTS`, and refuses a URL equal to `DATABASE_URL`.
 
-### Current counts (24 Nov 2026)
+### Current counts (12 Dec 2026)
 
 | Suite | File(s) | Tests |
 |---|---|---|
-| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5 | 49 |
+| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3 | 52 |
 | Integration | `booking.test.ts` | 26 |
 | Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 12, `hardening-p3.test.ts` 5 | 87 |
 | Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **173** (162 pass + 11 skipped on PGlite; 173/173 on real Postgres) |
+| **Vitest total** | | **176** (165 pass + 11 skipped on PGlite; 176/176 on real Postgres) |
 | E2E | `booking.spec.ts` 5, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 17 desktop, 16 mobile |
-| HTTP security | `http.spec.ts` | 18 (desktop only) |
-| **Playwright total** | 35 tests × 2 projects | **51 pass, 19 skipped** (desktop-only on mobile) |
+| HTTP security | `http.spec.ts` | 19 (desktop only) |
+| **Playwright total** | 36 tests × 2 projects | **52 pass, 20 skipped** (desktop-only on mobile) |
 
 ### CI (`.github/workflows/security.yml`)
 
@@ -1362,7 +1362,7 @@ The first draft of this document found four defects; fixing them exposed a fifth
 ### Not done or not verified
 
 - Not deployed; no real provider account used (Razorpay, Meta/BSP, MSG91, Turnstile, Supabase, Upstash).
-- CI runs on every push. gitleaks failed on test fixtures until SEC-64; semgrep (no ERROR findings) and ZAP (no FAIL rules) pass, but their WARNING-level reports are artifacts that need a GitHub login and haven't been reviewed (`SECURITY_REPORT.md` §7).
+- CI runs on every push. gitleaks failed on test fixtures until SEC-64; semgrep scans at every severity and ZAP fails on FAIL rules; every WARNING-level finding was reviewed on 12 Dec 2026 (`SECURITY_REPORT.md`, "CI findings reviewed").
 - Race tests not run against Supabase (only embedded Postgres 17).
 - Staging smoke test written, not run.
 - No error tracking, uptime monitoring or backup automation in the code.

@@ -15,10 +15,10 @@
 | Critical | 1 | 1 | – | – |
 | High | 9 | 9 | – | – |
 | Medium | 24 | 24 | – | – |
-| Low | 24 | 23 | 1 | – |
+| Low | 25 | 24 | 1 | – |
 | Info | – | – | 3 | 1 (Supabase RLS, if used) |
 
-Counts include the follow-up rounds (SEC-33 → SEC-67). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
+Counts include the follow-up rounds (SEC-33 → SEC-68). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
 
 **Overall risk after fixes: Low.** Every Critical, High and Medium issue is fixed and covered by an automated test. The code is **safe to go live once the go-live checklist (§5) is done**. The new startup check refuses to run a live (`DEMO_MODE=false`) server until the critical items are set.
 
@@ -362,7 +362,7 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 
 **Tests (after the hardening round, 19 Nov 2026):** Vitest 165 tests — 154 pass + 11 real-Postgres-only skipped on PGlite, **165/165 on real Postgres 17**; race + deploy-migrate suite 11/11; Playwright **37 pass**, 17 skipped (desktop-only tests on the mobile project). Typecheck clean.
 
-### Public-repository round (SEC-65 → SEC-67)
+### Public-repository round (SEC-65 → SEC-68)
 
 ### SEC-65 — Unknown /api paths had no CSP; no Cross-Origin-Resource-Policy · **Low** · Fixed
 - **Proof:** ZAP (run 44472885636) — `GET /api` returned an HTML 404 without a CSP (`proxy.ts` covers pages only), and pages/robots/sitemap had no CORP.
@@ -380,6 +380,12 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 - **Root cause:** the booking form and the admin walk-in form fetched `/api/availability` (`/api/admin/availability`) on every court/date change, every 30-second refresh and before submit, and drew **whichever answer arrived last**. A slow answer for the previous date or court could replace the grid for the one now selected. The customer then saw (and could tap) times and prices from another day. The server still refused a taken slot and SEC-61 still caught a price difference, so no wrong booking or charge was possible. But the customer could get a confusing "someone just booked that time" for a slot that had never looked free on the right day.
 - **Fix:** both availability endpoints now return the `courtId` and IST `date` they built the grid for. `lib/availability-client.ts` draws an answer only if it is for the court + date selected now: the server's values first, falling back to what the request asked for. A new request aborts the older one (AbortController). The grid is stored with its court + date and drawn only while that is still the selection, so a court/date change shows the loading placeholder until the matching grid arrives. An aborted request with nothing newer in flight starts a fresh load, so the grid can never stay stuck on loading. "Someone just booked that time" is shown only for a real `SLOT_TAKEN` from the server. A refresh that finds the chosen time gone says "That time is no longer free". The admin schedule and the home-page strip are server-rendered from the URL, so they had no such race; a test confirms quick day changes on the schedule.
 - **Tests:** `tests/unit/availability-client.test.ts` (5); `tests/e2e/stale-grid.spec.ts` on desktop + mobile (slow first load vs a date picked meanwhile, court switch mid-load, a 30-second refresh answer arriving after a date change, an aborted load never leaves the skeleton); `admin-panels.spec.ts › SEC-67` (walk-in grid with a held first answer; schedule quick day changes); `http.spec.ts › SEC-67` (both endpoints echo `courtId` and `date`). The formerly flaky test passed **20/20 runs on desktop and 20/20 on mobile** (`--repeat-each=20`, no retries). Desktop and mobile ran as separate invocations: one test server allows 30 code sends per hour per network (SEC-36), so a single 40-run invocation hits that limit by design. The test now spreads repeats over 8 days so a shared test database never fills one day (a full day correctly shows "No free time" instead of the grid).
+
+### SEC-68 — Images were allowed from any Supabase project · **Low** · Fixed
+- **Found by:** ZAP 10055 "CSP: Wildcard Directive" (CI run 48975001130).
+- **Problem:** the CSP's `img-src` and the Next.js image optimiser both allowed `https://*.supabase.co`. Anyone can create a Supabase project, so (1) if markup were ever injected, an image URL could carry data to an attacker's project, and (2) strangers could run their own images through our optimiser at our cost. No injection is known; this is defence in depth.
+- **Fix:** `lib/image-hosts.ts` allows only the exact https host of `SUPABASE_URL`, or none when it is empty; `proxy.ts` (CSP) and `next.config.ts` (optimiser) both use it. `SUPABASE_URL` must also be set at **build** time.
+- **Tests:** `tests/unit/image-hosts.test.ts` (3); `http.spec.ts › SEC-21` (no `*` anywhere in the CSP). Checked by hand on a local build: the optimiser answers 400 for another project's image.
 
 ### SEC-28 — Dev dependency advisory (picomatch ReDoS via vitest) · **Low** · Fixed (resolved upstream)
 - Earlier: 5 high advisories in `picomatch` inside the test runner. Re-checked 18 Nov 2026: `npm audit` and `npm audit --omit=dev` both report **0 vulnerabilities**. CI now fails on any high advisory in production dependencies.
@@ -499,7 +505,23 @@ Every override is one rule ID with its own reason in `.zap/rules.tsv`; nothing i
 
 ### Semgrep WARNING/INFO findings
 
-**Not reviewed yet.** The first run that collects WARNING/INFO findings is the first CI run after this change; its findings will be listed here.
+See the next table: run 48975001130 is the first that scans at every severity.
+
+## CI findings reviewed (12 Dec 2026)
+
+Source: run 48975001130 (`security-hardening` @ 1df40ee), all 7 jobs green. Semgrep: the SARIF, read in full (598 rules, **2** findings). ZAP: the job log, which lists every alert (0 FAIL, 4 WARN, 5 IGNORE, 62 PASS).
+
+| Tool | Rule | Location | Verdict | Action | SEC |
+|---|---|---|---|---|---|
+| Semgrep | `dependabot-missing-cooldown` (warning) ×2 | `.github/dependabot.yml` npm and github-actions | Real, low | Fixed: 7-day cooldown on both, so a malicious new release is usually pulled before it is proposed. Security updates aren't delayed | SEC-66 |
+| ZAP | 10055 CSP wildcard | all pages | **Real, low** | Fixed: only the host of `SUPABASE_URL`. The rule stays at WARN for the accepted `style-src 'unsafe-inline'` (SEC-30) | SEC-68 |
+| ZAP | 10031 user-controllable attribute (potential XSS) | `/book?court=…&date=…&sport=…&time=…` | False positive | Probed every parameter: nothing runs and no element or attribute is created; input appears only inside Next.js's escaped script string. WARN + regression test | SEC-68 |
+| ZAP | 10044 big redirect | `/admin` | False positive | Public page shell, no admin data (checked earlier). WARN | – |
+| ZAP | 90004 COEP missing | pages | Accepted | `require-corp` would break Razorpay, Turnstile and the map. WARN | SEC-65 |
+| ZAP | 10038 CSP missing | `/api` | Was real | **Now passes**, confirming the fix | SEC-65 |
+| ZAP | 10019, 10049, 10094, 10109, 90005 | various | Informational / false positive | IGNORE, each with its reason in `.zap/rules.tsv` | – |
+
+No `nosemgrep` comments and no rule disabled for the whole repository. GitHub also warns that the pinned actions target Node 20 and run on Node 24; they work, and Dependabot will propose newer versions.
 
 ## 7. CI pipeline (`.github/workflows/security.yml`)
 
@@ -507,7 +529,7 @@ Every override is one rule ID with its own reason in `.zap/rules.tsv`; nothing i
 |---|---|---|---|
 | unit | `npm ci`, typecheck, `npm test` (PGlite) | any test fails | 154 passed, 11 skipped |
 | concurrency | `postgres:17` service; `npm run test:concurrency` and `npm run test:realdb` | any test fails | 11/11 and 165/165 (embedded Postgres 17) |
-| e2e | Playwright desktop + mobile, incl. HTTP security specs | any test fails | 51 passed, 19 skipped (desktop-only) |
+| e2e | Playwright desktop + mobile, incl. HTTP security specs | any test fails | 52 passed, 20 skipped (desktop-only) |
 | secrets | gitleaks over the full history (`fetch-depth: 0`), config `.gitleaks.toml` | any leak found | not run locally; regex scan: 0 hits |
 | sast | semgrep `p/nextjs p/typescript p/secrets p/owasp-top-ten`, every severity into the SARIF | any ERROR-level result | not run locally |
 | audit | `npm audit --omit=dev --audit-level=high` | high/critical advisory | 0 vulnerabilities |
