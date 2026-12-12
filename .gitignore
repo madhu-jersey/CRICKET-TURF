@@ -9,3 +9,9 @@ playwright-report
 *.tsbuildinfo
 next-env.d.ts
 .next-e2e
+
+# Every env file except the placeholder template (covers .env.production, .env.staging, …)
+.env*
+!.env.example
+
+.vercel

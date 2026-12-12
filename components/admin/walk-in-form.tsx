@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { adminApi } from "@/lib/admin/client";
+import { ApiError } from "@/lib/utils";
+import { answerMatches, sameSelection, type GridAnswer, type GridSelection } from "@/lib/availability-client";
 import { Button } from "@/components/ui/button";
 import { Alert, Input, Label, Select } from "@/components/ui/field";
 import { cn, inr } from "@/lib/utils";
@@ -11,7 +13,14 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
   const [courtId, setCourtId] = useState(initial.courtId ?? "");
   const [date, setDate] = useState(initial.date);
   const [times, setTimes] = useState<string[]>(initial.times);
-  const [slots, setSlots] = useState<Slot[] | null>(null);
+  // Grid stored with the court + date it was built for; drawn only while that is the selection. [SEC-67]
+  const selection: GridSelection | null = courtId && date ? { courtId, date } : null;
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const [grid, setGrid] = useState<(GridSelection & { slots: Slot[] }) | null>(null);
+  const slots = grid && sameSelection(grid, selection) ? grid.slots : null;
+  const inFlight = useRef<(GridSelection & { ac: AbortController }) | null>(null);
+  const loadRef = useRef<() => Promise<void>>(async () => {});
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [optIn, setOptIn] = useState(false);
@@ -25,15 +34,29 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
 
   const load = useCallback(async () => {
     if (!courtId || !date) return;
-    setSlots(null);
+    const sent: GridSelection = { courtId, date };
+    inFlight.current?.ac.abort();
+    const ac = new AbortController();
+    inFlight.current = { ...sent, ac };
     try {
-      const r = await adminApi<{ slots: Slot[] }>(`/api/admin/availability?courtId=${courtId}&date=${date}`);
-      setSlots(r.slots);
+      const r = await adminApi<GridAnswer<Slot>>(`/api/admin/availability?courtId=${encodeURIComponent(courtId)}&date=${date}`, { signal: ac.signal });
+      if (!answerMatches(r, sent, selectionRef.current)) return; // stale answer for an earlier choice
+      setGrid({ ...sent, slots: r.slots });
     } catch (e) {
+      if (e instanceof ApiError && e.code === "ABORTED") {
+        const cur = selectionRef.current;
+        const newer = inFlight.current;
+        if (cur && !(newer && newer.ac !== ac && sameSelection(newer, cur))) queueMicrotask(() => void loadRef.current());
+        return;
+      }
+      if (!sameSelection(sent, selectionRef.current)) return;
       setError((e as Error).message);
-      setSlots([]);
+      setGrid({ ...sent, slots: [] });
+    } finally {
+      if (inFlight.current?.ac === ac) inFlight.current = null;
     }
   }, [courtId, date]);
+  loadRef.current = load;
   useEffect(() => void load(), [load]);
 
   const selected = useMemo(() => (slots ?? []).filter((s) => times.includes(s.time)), [slots, times]);
@@ -89,7 +112,7 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
             <Input id="wi-date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setTimes([]); }} className="h-10 text-sm" />
           </div>
         </div>
-        <p className="mt-4 text-sm font-semibold">Slots <span className="font-normal text-zinc-500">(tap to select, tap next to extend)</span></p>
+        <p className="mt-4 text-sm font-semibold" data-testid="walkin-grid-state" data-selection={selection ? `${selection.courtId}|${selection.date}` : ""} data-grid-for={slots && grid ? `${grid.courtId}|${grid.date}` : ""}>Slots <span className="font-normal text-zinc-500">(tap to select, tap next to extend)</span></p>
         {!slots && <div className="mt-2 h-32 animate-pulse rounded-xl bg-zinc-100" />}
         {slots && slots.length === 0 && <p className="mt-2 text-sm text-zinc-500">No slots for this date.</p>}
         <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">

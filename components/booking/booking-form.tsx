@@ -10,6 +10,7 @@ import { CalendarIcon, CheckIcon, ClockIcon, CourtIcon, CricketIcon, GiftIcon, M
 import { OtpVerify } from "@/components/booking/otp-verify";
 import { PaymentPanel } from "@/components/booking/payment-panel";
 import { priceBreakdown } from "@/lib/pricing";
+import { answerMatches, sameSelection, type GridAnswer, type GridSelection } from "@/lib/availability-client";
 import { api, ApiError, cn, inr } from "@/lib/utils";
 import type { HoldResponse } from "@/lib/booking/service";
 import type { Slot } from "@/lib/booking/slots";
@@ -31,6 +32,8 @@ type State = {
   terms: boolean;
   idempotencyKey: string;
   hold: HoldResponse | null;
+  /** Set when the server's amounts differ from what the grid showed (price edited meanwhile). [SEC-61] */
+  priceChange?: { total: number; advance: number } | null;
 };
 
 const STORAGE_KEY = "bba-booking-form";
@@ -155,36 +158,65 @@ export function BookingForm({
   const phoneVerified = !!verified && verified.phone === `+91${s.phone}`;
 
   // ── Availability ──
-  const [slots, setSlots] = useState<Slot[] | null>(null);
+  // The grid is stored with the court + date it was built for and drawn only while that is still the
+  // selection, so a late answer for an earlier choice is never shown or tapped. While the matching
+  // answer is on its way the loading placeholder shows. [SEC-67]
+  const selection: GridSelection | null = s.courtId && s.date ? { courtId: s.courtId, date: s.date } : null;
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const [grid, setGrid] = useState<(GridSelection & { slots: Slot[] }) | null>(null);
+  const slots = grid && sameSelection(grid, selection) ? grid.slots : null;
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const inFlight = useRef<(GridSelection & { ac: AbortController }) | null>(null);
+  const loadRef = useRef<() => Promise<Slot[] | null>>(async () => null);
+
   const loadSlots = useCallback(async (): Promise<Slot[] | null> => {
     if (!s.courtId || !s.date) return null;
+    const sent: GridSelection = { courtId: s.courtId, date: s.date };
+    inFlight.current?.ac.abort(); // a newer request replaces any older one
+    const ac = new AbortController();
+    inFlight.current = { ...sent, ac };
     try {
-      const r = await api<{ slots: Slot[] }>(`/api/availability?courtId=${encodeURIComponent(s.courtId)}&date=${s.date}`);
-      setSlots(r.slots);
+      const r = await api<GridAnswer<Slot>>(`/api/availability?courtId=${encodeURIComponent(sent.courtId)}&date=${sent.date}`, { signal: ac.signal });
+      if (!answerMatches(r, sent, selectionRef.current)) return null; // stale: for an earlier choice
+      setGrid({ ...sent, slots: r.slots });
       setSlotsError(null);
       return r.slots;
     } catch (e) {
-      setSlotsError((e as Error).message);
+      if (e instanceof ApiError && e.code === "ABORTED") {
+        // Never leave the grid stuck on "loading": if nothing newer is fetching the current
+        // selection, fetch it now (a matching grid already shown stays on screen meanwhile).
+        const cur = selectionRef.current;
+        const newer = inFlight.current;
+        if (cur && !(newer && newer.ac !== ac && sameSelection(newer, cur))) queueMicrotask(() => void loadRef.current());
+        return null;
+      }
+      if (sameSelection(sent, selectionRef.current)) setSlotsError((e as Error).message);
       return null;
+    } finally {
+      if (inFlight.current?.ac === ac) inFlight.current = null;
     }
   }, [s.courtId, s.date]);
+  loadRef.current = loadSlots;
 
   useEffect(() => {
     if (!s.courtId || !s.date || locked) return;
-    setSlots(null);
+    setSlotsError(null);
     void loadSlots();
     const t = setInterval(() => void loadSlots(), 30_000);
     return () => clearInterval(t);
   }, [s.courtId, s.date, locked, loadSlots]);
 
+  // A fresh answer for the current selection says the chosen time is no longer free. Selections are
+  // cleared whenever the court or date changes, so this only fires for a slot picked from this very
+  // grid. "Someone just booked" is reserved for a real SLOT_TAKEN from the server. [SEC-67]
   useEffect(() => {
     if (!slots || s.times.length === 0 || locked) return;
     const ok = s.times.filter((t) => slots.find((x) => x.time === t)?.state === "AVAILABLE");
     if (ok.length !== s.times.length) {
       update({ times: [] });
-      setNotice("Sorry — someone just booked that time. Please choose another time.");
+      setNotice("That time is no longer free. Please choose another time.");
     }
   }, [slots]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -246,7 +278,7 @@ export function BookingForm({
       const latest = await loadSlots();
       if (latest && !s.times.every((t) => latest.find((x) => x.time === t)?.state === "AVAILABLE")) {
         update({ times: [] });
-        setNotice("Sorry — someone just booked that time. Please choose another time.");
+        setNotice("That time is no longer free. Please choose another time.");
         goTo(timeRef, 0);
         return;
       }
@@ -259,7 +291,11 @@ export function BookingForm({
         window.location.href = `/booking/${hold.bookingCode}?paid=1`;
         return;
       }
-      update({ hold });
+      // The server computes the price; if it differs from what this page showed (the owner changed a
+      // price, or the offer no longer applies), say so and wait for the customer before paying. [SEC-61]
+      const shown = { total: price.total, advance: price.advance };
+      const changed = hold.total !== shown.total || hold.advance !== shown.advance;
+      update({ hold, priceChange: changed ? shown : null });
       goTo(payRef, 0);
     } catch (e) {
       if (e instanceof ApiError && e.code === "SLOT_TAKEN") {
@@ -444,7 +480,9 @@ export function BookingForm({
               ))}
             </div>
 
-            <p className="mb-3 text-[15px] font-semibold">Tap your start time</p>
+            <p className="mb-3 text-[15px] font-semibold" data-testid="slot-grid-state" data-selection={selection ? `${selection.courtId}|${selection.date}` : ""} data-grid-for={slots && grid ? `${grid.courtId}|${grid.date}` : ""}>
+              Tap your start time
+            </p>
             {notice && <Alert tone="warn" className="mb-3">{notice}</Alert>}
             {slotsError && (
               <Alert className="mb-3">
@@ -725,7 +763,15 @@ export function BookingForm({
               <p className="mb-3 text-sm text-zinc-600">
                 Booking <strong className="font-mono" data-testid="hold-code">{s.hold.bookingCode}</strong>
               </p>
-              <PaymentPanel hold={s.hold} autoStart />
+              {s.priceChange && (
+                <div data-testid="price-updated">
+                <Alert tone="warn" className="mb-3">
+                  <strong>Price updated.</strong> This slot now costs {inr(s.hold.total)} (we showed {inr(s.priceChange.total)}). Pay{" "}
+                  {inr(s.hold.advance)} now{s.hold.balance > 0 ? `, ${inr(s.hold.balance)} at the venue` : ""} — or press &ldquo;Start again&rdquo;.
+                </Alert>
+                </div>
+              )}
+              <PaymentPanel hold={s.hold} autoStart={!s.priceChange} />
               <button type="button" onClick={startOver} className="mt-4 w-full py-2 text-center text-sm font-semibold text-zinc-500 underline">
                 Start again
               </button>

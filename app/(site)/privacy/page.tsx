@@ -21,7 +21,7 @@ export default function Privacy() {
       <p>If you opt in, we send booking confirmations, reminders and cancellation notices on WhatsApp through our messaging provider. We don&apos;t send marketing messages. You can opt out any time by telling us on WhatsApp or at the counter.</p>
       <h2>Sharing</h2>
       <p>We share data only with service providers that help us run bookings (payment gateway, messaging provider, hosting), and when required by law. We never sell your data.</p>
-      <h2>Retention & your rights</h2>
+      <h2>Retention &amp; your rights</h2>
       <p>Booking records are kept for up to 3 years for accounting. You can ask us to access, correct or delete your data by contacting <a href={`mailto:${siteConfig.email}`}>{siteConfig.email}</a>.</p>
       <h2>Cookies</h2>
       <p>We use only essential cookies: one to remember that you verified your phone (30 minutes), a random device ID that makes sure the new-customer offer is used once per phone, and, for staff, a login session. No advertising trackers.</p>

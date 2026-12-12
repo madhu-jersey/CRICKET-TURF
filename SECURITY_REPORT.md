@@ -2,7 +2,7 @@
 
 **Scope:** full codebase review + testing of the Next.js turf booking site (box cricket + pickleball): public booking with phone OTP, ₹ advance payment (Razorpay / mock), WhatsApp messaging, owner/staff dashboard.
 **Environment:** local only — embedded Postgres (PGlite, real Postgres 17 with the real migrations), mock OTP / WhatsApp / payment providers, isolated production build on `localhost:3100`. No production systems, real payment accounts or real phone numbers were used.
-**Date:** 18 Nov 2026 · **Version tested:** `main` + the fixes in this report. **Follow-up round (SEC-33 → SEC-40):** same day, branch `security-review`; real Postgres 17 (embedded, 25 connections) added for race testing. **Third round (SEC-41 → SEC-43):** 19 Nov 2026 — admin recovery codes, admin pages tested on a phone screen, fresh code for refund cancels.
+**Date:** 18 Nov 2026 · **Version tested:** `main` + the fixes in this report. **Follow-up round (SEC-33 → SEC-40):** same day, branch `security-review`; real Postgres 17 (embedded, 25 connections) added for race testing. **Third round (SEC-41 → SEC-43):** 19 Nov 2026 — admin recovery codes, admin pages tested on a phone screen, fresh code for refund cancels. **Fourth round (SEC-44 → SEC-48):** same day — defects found while writing `docs/ARCHITECTURE.md`. **Hardening round (SEC-49 onward):** branch `security-hardening`, the remaining risks from `docs/ARCHITECTURE.md` §15.
 
 > Note: this site **keeps online advance payment** (owner decision), so the review covers both the "no payment" checklist (booking abuse, OTP flooding, access control) and the payment checks (fake/forged/replayed payments, refunds).
 
@@ -13,16 +13,16 @@
 | Severity | Found | Fixed | Accepted risk | Needs owner action |
 |---|---|---|---|---|
 | Critical | 1 | 1 | – | – |
-| High | 7 | 7 | – | – |
-| Medium | 15 | 15 | – | – |
-| Low | 11 | 10 | 1 | – |
+| High | 9 | 9 | – | – |
+| Medium | 24 | 24 | – | – |
+| Low | 25 | 24 | 1 | – |
 | Info | – | – | 3 | 1 (Supabase RLS, if used) |
 
-Counts include the follow-up rounds (SEC-33 → SEC-43). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
+Counts include the follow-up rounds (SEC-33 → SEC-68). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
 
 **Overall risk after fixes: Low.** Every Critical, High and Medium issue is fixed and covered by an automated test. The code is **safe to go live once the go-live checklist (§5) is done**. The new startup check refuses to run a live (`DEMO_MODE=false`) server until the critical items are set.
 
-**Tests (after the third round, 19 Nov 2026):** 121 Vitest tests on PGlite (+8 race tests skipped there), **129/129 on real Postgres 17** (`npm run test:realdb`), **8/8 race tests** with 25 truly parallel connections (`npm run test:concurrency`), **32 Playwright tests** (desktop + mobile; the admin schedule, walk-in, bookings list and settings tests now run on both; 14 desktop-only tests skipped on mobile). All pass. `npm audit --omit=dev`: 0 vulnerabilities.
+**Tests (after the fourth round, 19 Nov 2026; superseded below):** 127 Vitest tests on PGlite (+10 race tests skipped there), **137/137 on real Postgres 17** (`npm run test:realdb`), **10/10 race tests** with 25 truly parallel connections (`npm run test:concurrency`), **33 Playwright tests** pass (desktop + mobile; 15 desktop-only tests skipped on mobile). All pass. `npm audit --omit=dev`: 0 vulnerabilities.
 
 The most important findings were:
 - **SEC-01 (Critical):** on a live site where `PAYMENT_PROVIDER` wasn't set, the demo "Simulate success" checkout still worked, so **anyone could book for free**.
@@ -247,6 +247,146 @@ Razorpay Orders/Refunds API · WhatsApp Cloud API or BSP · MSG91 SMS · Cloudfl
 - **Fix:** the verified-phone cookie now records how the phone was verified (`otp` or `trusted`) and when. A customer cancel that would refund money needs a code typed in the last **10 minutes**; otherwise the server answers `FRESH_OTP_REQUIRED` and nothing changes. "Send code" with `fresh: true` skips the remembered-device shortcut. The check runs in the route (before the 3-cancels-a-day counter, so a refused try doesn't use one up) and again inside the locked cancel transaction, using the exact refund that would be paid. Cancels with nothing to refund (inside the cutoff, or nothing paid online) behave as before. Old cookies without the new fields count as "not fresh". The cancel screen asks for a new code whenever a refund is due. Staff/owner cancels are unchanged.
 - **Tests:** `recovery-refund.test.ts › SEC-43` (refused without a fresh code with no change to booking or payment; works with one; no-refund cancels unaffected; admin cancels unaffected; 10-minute window; legacy tokens); `http.spec.ts › SEC-43` (remembered device → 401 `FRESH_OTP_REQUIRED`, booking still confirmed; fresh code → refund; walk-in with no online payment → cancel works on the remembered device); `booking.spec.ts › cancel with refund` (the browser flow now asks for a new code).
 
+### Fourth round (SEC-44 → SEC-48)
+
+Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SEC-48 was exposed by the new SEC-47 test on real Postgres.
+
+### SEC-44 — Gallery images stored in the database never loaded · **Medium** · Fixed
+- **Proof:** with the default `STORAGE_PROVIDER=db`, `lib/storage.ts` saves uploads with the URL `/api/files/<id>`, but no such route existed (git history shows it never did). Every uploaded photo was a broken image. Supabase-hosted photos would also have been rejected by `next/image` (host not in `remotePatterns`).
+- **Fix:** `app/api/files/[id]/route.ts` serves stored files: UUID ids only, only `image/*` rows (all are WebP re-encoded by `sanitizeImage()`), `Cache-Control: public, max-age=31536000, immutable`, `nosniff`, `default-src 'none'` CSP, `Cross-Origin-Resource-Policy: same-origin`. `next.config.ts` allows `*.supabase.co/storage/v1/object/public/**`.
+- **Tests:** `tests/security/review-fixes.test.ts › SEC-44` (stored → served as WebP; unknown and path-like ids 404); `http.spec.ts › SEC-44` (owner uploads a JPEG with EXIF → served as WebP without the metadata → the Next.js image optimiser loads it → after delete it 404s).
+
+### SEC-45 — A failed automatic refund after a late payment was lost · **High** · Fixed
+- **Proof:** in `confirmPayment()`, the refund for a late payment whose slot was taken ran after the transaction committed. If the Razorpay refund call failed, the webhook returned 500; Razorpay's retry then found the payment `PAID` and returned `ALREADY_PROCESSED`, so the refund was never retried, nothing was audit-logged and nobody was told. The customer's money stayed with the venue. Separately, two refunds of one payment running at once (e.g. a retry and an owner's manual refund) could both call the provider.
+- **Fix:** a failed refund (late payment, customer cancel, admin cancel) records the amount still owed in the new `Booking.refundPendingAmount` (migration 0008), writes `booking.refund_failed`, and alerts the owner (once per booking per day). The webhook returns 200. The 15-minute cron's `retryPendingRefunds()` claims each pending amount with a compare-and-set, refunds, and puts back whatever still fails. Each refund now reserves its amount on the Payment row (`refundAmount + x ≤ amount`) before calling the provider and releases it on failure, so no combination of retries and manual refunds can pay back more than was paid. An owner's manual refund also settles the pending amount. The admin drawer shows "Refund pending", and the customer is told the refund will be retried.
+- **Tests:** `review-fixes.test.ts › SEC-45` (late payment with a failing provider → webhook succeeds, pending 300, audit + alert; retry while still failing keeps it; retry after recovery refunds and notifies once; manual refund settles the pending amount so the cron doesn't pay again); `races.test.ts` (3 cron retries + 3 owner refunds in parallel → the provider is called once, ₹300 refunded in total).
+
+### SEC-46 — WhatsApp OTP failures were reported as "code sent" · **Medium** · Fixed
+- **Proof:** `WhatsAppOtp.send()` queued the message and returned success even when all three delivery attempts failed (the outbox swallows errors). Customers saw "code sent" and waited for a code that never came, and the admin login's SMS fallback (which only ran when sending threw) could never run — with WhatsApp down, admins with 2FA were locked out.
+- **Fix:** `dispatchMessage()` returns the final status; `WhatsAppOtp` throws `PROVIDER_ERROR` when delivery failed. `lib/providers/otp.ts › deliverOtpCode()` is shared by customer OTPs and admin codes: the configured channel first, MSG91 SMS if that fails and its keys are set. If every channel fails, the customer's new code is withdrawn and they see an error.
+- **Tests:** `review-fixes.test.ts › SEC-46` (WhatsApp down, no SMS → `PROVIDER_ERROR`, code withdrawn, outbox row FAILED after 3 attempts; WhatsApp down with MSG91 → code sent by SMS; admin login code: error without SMS, SMS with it).
+
+### SEC-47 — A blocked slot and a booking could be created for the same time · **Medium** · Fixed
+- **Proof:** blocks are not part of the `no_overlap` exclusion constraint. `createBlocks()` checked for overlapping bookings without any lock, and holds read the slot grid before their transaction, so a block and a hold created at the same moment could both succeed. With the fix removed, the new race test failed 3 runs out of 3 (e.g. "19:00: block OK and 1 of 6 holds OK").
+- **Fix:** `createBlocks()` takes the same court-day advisory locks as holds and walk-ins (every IST day a block touches, in sorted order), and holds and walk-ins re-check blocks inside their transaction after the lock (`assertNotBlocked()`).
+- **Tests:** `races.test.ts` — 5 rounds of 6 holds + 1 block in parallel on real Postgres: either the block wins and no hold does, or exactly one hold wins and the block is refused.
+
+### SEC-48 — Creating a blocked slot crashed on real Postgres · **Medium** · Fixed
+- **Proof:** the SEC-47 test on Postgres 17 failed with `ERR_INVALID_ARG_TYPE` from `createBlocks()`: a JavaScript `Date` was embedded in a raw `sql` fragment. PGlite (used by `npm test` and the e2e server) accepts it; postgres-js (production) does not. On a live site the owner could not block any slot.
+- **Fix:** the overlap check uses typed Drizzle operators (`or` / `and` / `gt`). No other raw `sql` fragment embeds a date.
+- **Tests:** `races.test.ts` exercises `createBlocks()` on Postgres 17 (CI `concurrency` job). Lesson recorded in `docs/ARCHITECTURE.md` §15: run `npm run test:realdb` before every release, not only `npm test`.
+
+### Hardening round — P1: money and OTP (SEC-49 → SEC-51)
+
+### SEC-49 — A refund retry after a timeout could refund twice · **High** · Fixed
+- **Proof:** `refundSinglePayment()` released its reservation whenever the provider call threw. A timeout (or network error, or Razorpay 5xx) can mean Razorpay already made the refund, so the cron's retry would refund again — for a full refund the reservation guard stopped the second one only because nothing was left, but for partial refunds (e.g. a 50 % policy) a second refund fitted within the captured amount. Pending refunds were also retried forever.
+- **Fix:** every gateway refund gets a fresh key (`rf_…`), stored on the Payment with the amount and time **before** the call (the same atomic update that reserves the amount, and only if no other refund of that payment is in flight). The key goes to Razorpay as `receipt` and `notes.refund_key`. Timeouts, network errors and 5xx raise `ProviderOutcomeUnknown`: the reservation and key are **kept**. The cron's new `reconcileInFlightRefunds()` (in-flight refunds older than 1 minute) calls `GET /v1/payments/{id}/refunds` and matches the key: found → recorded as done; not found → reservation released, then retried normally. 4xx answers are definite failures and release at once. Pending refunds give up after 20 failed attempts or 24 hours: the booking is marked `refundNeedsManual` (migration 0009), retries stop, the owner gets one alert, and the Overview shows "Refunds needing attention" with a "Mark refunded" action (owner, audit-logged `booking.refund_marked_manual`).
+- **Tests:** `tests/security/hardening-p1.test.ts › SEC-49` — timeout but the refund exists → found by key, provider called once (also when the retry runs before the reconcile); timeout and no refund → released and retried exactly once; in-flight refunds younger than a minute untouched; 20 failures → needs manual, exactly 20 provider calls, one alert, owner records it; 24 h → needs manual.
+
+### SEC-50 — OTP fallback to SMS took up to ~48 s when WhatsApp was failing · **Medium** · Fixed
+- **Proof:** WhatsApp OTPs went through the outbox's three attempts with 15 s timeouts and 1 s + 2 s backoff sleeps before `deliverOtpCode()` could fall back to SMS.
+- **Fix:** OTPs use `dispatchOnce()`: one attempt with a 5 s deadline (`OTP_WHATSAPP_TIMEOUT_MS`), no sleeps; then SMS straight away. Other messages keep the background retries.
+- **Tests:** `hardening-p1.test.ts › SEC-50` — a WhatsApp provider that hangs for 10 s: SMS is called between 4.5 s and 6.5 s, the whole request finishes in under 8 s, the outbox row is `FAILED` after 1 attempt.
+
+### SEC-51 — `/api/files/[id]` served any stored image and had no rate limit · **Low** · Fixed
+- **Fix:** files are served only if a `GalleryImage` row points at them (`storageKey = 'db:<id>'`); 300 requests per minute per network (shared fixed window) → 429 with `Retry-After`.
+- **Tests:** `hardening-p1.test.ts › SEC-51` — a StoredFile with no gallery entry is 404 and is served once it belongs to the gallery; 300 requests pass, the 301st is 429, another network is unaffected.
+
+### Hardening round — P2: go-live blockers (SEC-52 → SEC-56)
+
+### SEC-52 — A deploy could run against a database missing migrations · **Medium** · Fixed
+- **Proof:** migrations were a manual step; the dev server failed with "column does not exist" after 0006, 0007 and 0008 until restarted with the new schema. Nothing stopped two migration runs overlapping.
+- **Fix:** `db/migration-list.ts` lists every expected migration (a test keeps it equal to `db/migrations/`; the .sql files may not be bundled on Vercel). A live server checks `_migrations` at startup and refuses to start, naming each missing file. `npm run deploy:migrate` applies migrations on one connection under `pg_advisory_lock` (fixed key), never seeds. New manual-only workflow `migrate-production` (typed confirmation, `production` environment, `PRODUCTION_DATABASE_URL` secret). README order: migrate → deploy.
+- **Tests:** `tests/security/hardening-p2.test.ts › SEC-52` (list equals the folder; a deleted `_migrations` row → the startup check names it and exits 1); `tests/concurrency/deploy-migrate.test.ts` (two parallel `deploy:migrate` processes on a fresh Postgres database: both exit 0, one applies, one finds nothing to do, every migration recorded once).
+
+### SEC-53 — No safe way to create or recover owner accounts on a live database · **Medium** · Fixed
+- **Proof:** the only built-in way to get an owner was `db:seed` (demo admins + demo bookings) or hand-written SQL; if the owner lost both phone and recovery codes, recovery needed direct database edits.
+- **Fix:** `npm run admin:create` (hidden password prompt, password rules, Indian mobile required, refuses if an active OWNER exists unless `--force`), `npm run admin:remove-demo` (deactivates and signs out the demo accounts), `npm run admin:recover` (temporary password + forced change, bumps `trustEpoch`, deletes sessions and recovery codes, optional new phone, audited). Logic in `lib/admin/tools.ts`, CLI in `scripts/admin.ts`.
+- **Tests:** `hardening-p2.test.ts › SEC-53`; also run by hand against a throwaway database (create, weak password refused, remove-demo, recover).
+
+### SEC-54 — Money problems weren't alerted · **Medium** · Fixed
+- **Fix:** every `payment.amount_mismatch` sends the owner a WhatsApp alert (the booking stays unconfirmed). Webhooks with a bad signature are counted per clock hour (shared counter); above 5 in an hour the owner gets one alert for that hour (e.g. a wrong `RAZORPAY_WEBHOOK_SECRET` after rotating keys).
+- **Tests:** `hardening-p2.test.ts › SEC-54` (mismatch → one alert, booking still pending, a duplicate event doesn't alert again; 9 bad signatures → exactly one alert; 5 → none).
+
+### SEC-55 — No error tracking or health check · **Low** · Fixed
+- **Fix:** optional `SENTRY_DSN`: unexpected route-handler errors and page errors (`instrumentation.ts › onRequestError`) are sent via Sentry's envelope API (no SDK) with phone numbers and e-mails masked, path without query string, and no bodies, headers or cookies; a live server warns at startup if it's unset. `GET /api/health` → `ok` 200 when `select 1` answers within 2 s, else `unavailable` 503; no auth, no data. README: UptimeRobot setup.
+- **Tests:** `hardening-p2.test.ts › SEC-55` (scrubbing; nothing sent without a DSN; envelope endpoint, auth header and scrubbed body with one; startup warning; health 200 / 503 when the DB hangs (answers in under 3 s) / 503 when it errors).
+
+### SEC-56 — Scheduled jobs assumed Vercel Pro · **Low** · Fixed (documented)
+- **Finding:** Vercel Hobby is for non-commercial use and rejects per-minute schedules. Checked: hold expiry is lazy (crons only tidy up), reminders go to any confirmed booking starting within 2 h without one (so an hourly or late run still sends them, once), refund reconcile/retry and stuck-message retry are idempotent.
+- **Fix:** README documents Vercel Pro, Supabase `pg_cron` + `pg_net` (SQL included) and cron-job.org (bearer header), and that hourly is enough.
+- **Tests:** `hardening-p2.test.ts › SEC-56` (a run 90 minutes before start sends the reminder; the next hourly run doesn't resend).
+
+### Hardening round — P3: smaller fixes (SEC-57 → SEC-63)
+
+### SEC-57 — Unblocking a customer didn't reset their no-show count · **Low** · Fixed
+- **Fix:** `Customer.noShowResetAt` (migration 0010) is set when the owner unblocks; auto-block counts only no-shows for slots after it.
+- **Tests:** `hardening-p3.test.ts › SEC-57` (3 no-shows block; after unblock the next no-show doesn't re-block — before the fix the count would have been 4).
+
+### SEC-58 — Limiter cleanup ran randomly inside user requests · **Low** · Fixed
+- **Proof:** `hitRateLimit()` deleted old rows on ~2 % of requests and the counter store on ~1 %; the counter cleanup used the real clock, which also made a test flaky.
+- **Fix:** the 15-minute cron's `cleanupLimiterTables()` deletes `RateLimitHit` rows older than 48 h and expired `Counter` rows, at most 10 000 of each per run; the random cleanups are gone.
+- **Tests:** `hardening-p3.test.ts › SEC-58` (old removed, recent kept, batch size respected).
+
+### SEC-59 — Bookings were never marked completed automatically · **Low** · Fixed
+- **Fix:** Settings `autoCompleteHours` (default 6, 0 = off; editable in Settings). The cron marks `CONFIRMED` bookings `COMPLETED` that long after they end; it never sets `NO_SHOW`, so auto-blocking counts only staff-marked no-shows. Staff can still switch COMPLETED ↔ NO_SHOW.
+- **Tests:** `hardening-p3.test.ts › SEC-59`.
+
+### SEC-60 — Price, hours and holiday edits could show stale prices for up to 12 s · **Low** · Fixed
+- **Fix:** cache entries also carry `availcfg:<court>` and `availcfg:all` versions; pricing and courts edits bump the court's version, holiday and Settings edits bump the global one.
+- **Tests:** `hardening-p3.test.ts › SEC-60` (cached value served, then the new price/holiday immediately after invalidation); `http.spec.ts › SEC-60` (owner edits prices → the very next `/api/availability` shows them).
+
+### SEC-61 — The booking form could open payment for a price the customer hadn't seen · **Medium** · Fixed
+- **Proof:** the server always charges its own price, and the form showed the server's amounts after the hold — but the payment window opened automatically, so a price changed between grid load and "Pay" (or an offer no longer applying) went unnoticed.
+- **Fix:** if the hold's total or advance differs from what the form showed, a "Price updated" notice shows both amounts and payment waits for the customer.
+- **Tests:** `http.spec.ts › SEC-61` (browser: the owner changes every cricket price after the grid loaded → notice with the old and new totals, booking held at the server's price, payment not opened).
+
+### SEC-62 — Raw SQL audit (the SEC-48 bug class) · **Low** · Fixed (guarded)
+- **Audit:** all 32 raw `sql` fragments in app code checked. None embeds a JS `Date`; the one date value (`refundPendingSince`) is passed as `now.toISOString()::timestamptz`. Every other interpolation is a column, a number or a string.
+- **Guard:** `tests/unit/raw-sql.test.ts` scans every raw fragment and fails on date-like values that aren't converted, so the bug can't come back unnoticed; the realdb suite (in `release:check` and CI) runs every fragment on Postgres 17.
+
+### SEC-63 — Remaining admin pages had small tap targets · **Low** · Fixed
+- **Proof:** the mobile check, extended to overview, pricing, courts, gallery, team, audit, message outbox, customers and blocked slots, found: "Open schedule" link 20 px; pricing band remove ✕ 11 × 20 px, "+ Add time band" 20 px, checkboxes/radios 13 × 13 px; small `size="sm"` buttons 36–40 px; gallery move/delete buttons 22 px, file input 36 px; holiday/blocked "Remove" 26 px; pagination and outbox filter links 30 px; outbox Retry 26 px; customer search 40 px.
+- **Fix:** all at least 44 px on phones (the `sm` button size gets `min-h-11` below `md`); desktop unchanged. CI (Linux fonts) then caught the pricing editor's price boxes at 34 px wide on a phone — Windows fonts had made them just wide enough locally; the bands are now a grid that wraps on phones (From/To, then price + remove) with a 5rem minimum price box.
+- **Tests:** `tests/e2e/admin-panels.spec.ts` (one test visits all nine pages on mobile with soft assertions).
+
+### SEC-64 — gitleaks CI job failed on test fixtures · **Low** · Fixed (reviewed allowlist)
+- **Finding:** gitleaks 8.24.3 (the CI version, downloaded locally from the official release and checked against its published SHA-256) scanned all 8 commits and reported 9 `generic-api-key` findings, all test values:
+  - `Temp-Pass-12345` × 7 (`tests/security/http.spec.ts`, `tests/security/followup.test.ts`) and `Floodlit-Turf-2026` × 1 (`tests/security/hardening-p2.test.ts`): passwords of throwaway admin accounts that tests create on the isolated e2e server or in-memory test databases;
+  - `e2e-cron-secret-0123456789` × 1 (`scripts/e2e-server.mjs`): the cron secret of the local Playwright server on port 3100.
+  None is used by any real deployment, so nothing needs rotating.
+- **Fix:** `.gitleaks.toml` keeps the default rules and adds two allowlists on the `generic-api-key` rule, each requiring the exact value **and** the exact file (`condition = "AND"`), with a reason per entry.
+- **Verified:** full-history scan → "no leaks found" (exit 0). Negative control: a fake API key placed in `tests/security/http.spec.ts` is still reported, and the allowlisted test password is still reported when it appears in any other file.
+
+**Also:** `memoryRateLimit()` (dead code) removed; `npm run release:check` added and documented as required before every deploy.
+
+**Tests (after the hardening round, 19 Nov 2026):** Vitest 165 tests — 154 pass + 11 real-Postgres-only skipped on PGlite, **165/165 on real Postgres 17**; race + deploy-migrate suite 11/11; Playwright **37 pass**, 17 skipped (desktop-only tests on the mobile project). Typecheck clean.
+
+### Public-repository round (SEC-65 → SEC-68)
+
+### SEC-65 — Unknown /api paths had no CSP; no Cross-Origin-Resource-Policy · **Low** · Fixed
+- **Proof:** ZAP (run 44472885636) — `GET /api` returned an HTML 404 without a CSP (`proxy.ts` covers pages only), and pages/robots/sitemap had no CORP.
+- **Fix:** `next.config.ts` sends `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` on `/api` and `/api/*` (except `/api/files`, which keeps its own image CSP) and `Cross-Origin-Resource-Policy: same-origin` on every response.
+- **Tests:** `http.spec.ts › SEC-65`.
+
+### SEC-66 — Public repository hygiene · **Low** · Fixed
+- **Findings:** `.env.production` (and any other `.env.*` except `.env.local`) was not git-ignored; the seed's 15 demo customers used realistic Indian mobile numbers; docs and CLI help used a realistic example number and `venue.in` e-mail addresses. None was known to be a real person's, but in a public repo nothing should look real.
+- **Fix:** `.gitignore` ignores `.env*` except `.env.example`. Seeded customers use the placeholder series 90000 000xx; docs/CLI examples use `+91XXXXXXXXXX` and `example.com`. `tests/unit/placeholders.test.ts` fails if any number outside `tests/` is not from the 90000 series or any e-mail uses a non-reserved domain (with a self-check that it catches the removed values). Numbers inside `tests/` are synthetic fixtures that only ever reach mock providers. **Not rewritten:** git history still contains the old seed numbers (rewriting a public `main` would break every clone; they were never real customer data).
+- **Also for a public repo:** `LICENSE` (all rights reserved), `SECURITY.md` (private reporting), `.github/dependabot.yml` (npm + Actions weekly), every workflow action pinned to a full commit SHA, the semgrep container pinned by digest, the gitleaks download verified by SHA-256, `timeout-minutes` on every job, `persist-credentials: false` on every checkout, top-level `permissions: contents: read`, no `pull_request_target`; `migrate-production` runs only from `main` with a typed confirmation and the `production` environment.
+- **Still to switch on in the repository settings (needs the owner):** secret scanning + push protection, Dependabot alerts + security updates, private vulnerability reporting, branch protection on `main`, fork-PR approval, read-only default `GITHUB_TOKEN`, the `production` environment with a required reviewer.
+
+### SEC-67 — A late slot-grid answer could replace the grid for a newer court or date · **Low** · Fixed
+- **Found by:** the Playwright test `booking.spec.ts › slot that is already held shows as booked to others` failed intermittently in CI (run #5) and passed on retry. The cause was a product bug, not the test.
+- **Root cause:** the booking form and the admin walk-in form fetched `/api/availability` (`/api/admin/availability`) on every court/date change, every 30-second refresh and before submit, and drew **whichever answer arrived last**. A slow answer for the previous date or court could replace the grid for the one now selected. The customer then saw (and could tap) times and prices from another day. The server still refused a taken slot and SEC-61 still caught a price difference, so no wrong booking or charge was possible. But the customer could get a confusing "someone just booked that time" for a slot that had never looked free on the right day.
+- **Fix:** both availability endpoints now return the `courtId` and IST `date` they built the grid for. `lib/availability-client.ts` draws an answer only if it is for the court + date selected now: the server's values first, falling back to what the request asked for. A new request aborts the older one (AbortController). The grid is stored with its court + date and drawn only while that is still the selection, so a court/date change shows the loading placeholder until the matching grid arrives. An aborted request with nothing newer in flight starts a fresh load, so the grid can never stay stuck on loading. "Someone just booked that time" is shown only for a real `SLOT_TAKEN` from the server. A refresh that finds the chosen time gone says "That time is no longer free". The admin schedule and the home-page strip are server-rendered from the URL, so they had no such race; a test confirms quick day changes on the schedule.
+- **Tests:** `tests/unit/availability-client.test.ts` (5); `tests/e2e/stale-grid.spec.ts` on desktop + mobile (slow first load vs a date picked meanwhile, court switch mid-load, a 30-second refresh answer arriving after a date change, an aborted load never leaves the skeleton); `admin-panels.spec.ts › SEC-67` (walk-in grid with a held first answer; schedule quick day changes); `http.spec.ts › SEC-67` (both endpoints echo `courtId` and `date`). The formerly flaky test passed **20/20 runs on desktop and 20/20 on mobile** (`--repeat-each=20`, no retries). Desktop and mobile ran as separate invocations: one test server allows 30 code sends per hour per network (SEC-36), so a single 40-run invocation hits that limit by design. The test now spreads repeats over 8 days so a shared test database never fills one day (a full day correctly shows "No free time" instead of the grid).
+
+### SEC-68 — Images were allowed from any Supabase project · **Low** · Fixed
+- **Found by:** ZAP 10055 "CSP: Wildcard Directive" (CI run 48975001130).
+- **Problem:** the CSP's `img-src` and the Next.js image optimiser both allowed `https://*.supabase.co`. Anyone can create a Supabase project, so (1) if markup were ever injected, an image URL could carry data to an attacker's project, and (2) strangers could run their own images through our optimiser at our cost. No injection is known; this is defence in depth.
+- **Fix:** `lib/image-hosts.ts` allows only the exact https host of `SUPABASE_URL`, or none when it is empty; `proxy.ts` (CSP) and `next.config.ts` (optimiser) both use it. `SUPABASE_URL` must also be set at **build** time.
+- **Tests:** `tests/unit/image-hosts.test.ts` (3); `http.spec.ts › SEC-21` (no `*` anywhere in the CSP). Checked by hand on a local build: the optimiser answers 400 for another project's image.
+
 ### SEC-28 — Dev dependency advisory (picomatch ReDoS via vitest) · **Low** · Fixed (resolved upstream)
 - Earlier: 5 high advisories in `picomatch` inside the test runner. Re-checked 18 Nov 2026: `npm audit` and `npm audit --omit=dev` both report **0 vulnerabilities**. CI now fails on any high advisory in production dependencies.
 
@@ -332,18 +472,79 @@ Razorpay Orders/Refunds API · WhatsApp Cloud API or BSP · MSG91 SMS · Cloudfl
 
 ---
 
+## CI warnings reviewed (19 Nov 2026)
+
+Source: artifacts of the last green run before this review (run 44472885636, `security-hardening` @ c535209), downloaded and read in full.
+
+### Two gaps in the CI setup itself
+
+| Finding | Verdict | Action |
+|---|---|---|
+| **Semgrep collected no warnings at all.** CI ran `--severity ERROR`, so only the 206 ERROR-level rules ran and the SARIF had 0 results. "No warnings" meant "warnings were never looked for". | Real (CI gap) | The job now scans at **every** severity into `semgrep.sarif` and fails only on ERROR-level results (a small Python step). Warnings from the next run are reviewed below. |
+| Semgrep could not parse `app/(site)/privacy/page.tsx` (a bare `&` in JSX text), so that file was **never scanned**. | Real (coverage gap) | Escaped as `&amp;`. |
+| **ZAP could never fail the build.** `zaproxy/action-baseline` defaults to `fail_action: false`; the run reported 10038 "CSP header not set", which `.zap/rules.tsv` marks FAIL, and still passed. | Real (CI gap) | `fail_action: true` with `-I` (warnings are reported, FAIL rules fail the job). |
+
+### ZAP alerts (target: the local e2e build on :3100)
+
+| ID | Alert | Where | Verdict | Action |
+|---|---|---|---|---|
+| 10038 | CSP header not set (Medium) | `GET /api` (HTML 404) | **Real, low** — `proxy.ts` adds the nonce CSP to pages only, so an unknown `/api` path rendered an HTML 404 without one | Fixed (SEC-65): `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` on `/api` and `/api/*` (except `/api/files`, which has its own image CSP). Test: `http.spec.ts › SEC-65` |
+| 90004 | Cross-Origin-Resource-Policy missing (Low) | `/`, `/robots.txt`, `/sitemap.xml` | **Real, low** | Fixed (SEC-65): `Cross-Origin-Resource-Policy: same-origin` on every response (link-preview crawlers fetch server-side, which CORP doesn't affect). Test: `http.spec.ts › SEC-65` |
+| 90004 | Cross-Origin-Embedder-Policy missing (Low) | pages | False positive for this site | Deliberately unset: `require-corp` would break Razorpay Checkout, Turnstile and the Google Maps embed. `.zap/rules.tsv` 90004 → WARN with this reason |
+| 90004 | Cross-Origin-Opener-Policy "invalid" (Low) | pages | False positive | `same-origin-allow-popups` is intentional for the Razorpay popup (same 90004 rule → WARN) |
+| 10055 | CSP: style-src 'unsafe-inline' (Medium) | all pages | Accepted risk (SEC-30) | Already WARN; scripts are nonce-locked |
+| 10044 | Big redirect (Low) | `GET /admin` | False positive | Checked: an anonymous `/admin` is a 307 to `/admin/login` whose 20 KB body is the public page shell + Next.js `NEXT_REDIRECT` marker, no admin data. → WARN (kept visible, so a future redirect that does leak is seen) |
+| 10094 | Base64 disclosure (Info) | every page | False positive | The match is the per-request CSP nonce. → IGNORE |
+| 10019 | Content-Type missing (Info) | `GET /booking/` | False positive | A 308 trailing-slash redirect with no body. → IGNORE |
+| 120000 | Information in sessionStorage (Info) | `/`, `/book` | Accepted | `bba-booking-form` holds the customer's own unfinished form (name, phone, slot, hold) in their own tab; no tokens (session cookies are httpOnly); cleared when the tab closes. → WARN |
+| 90005 | Sec-Fetch-* headers missing (Info) | pages | False positive | These are request headers; the alert is about ZAP's own client. → IGNORE |
+| 10109 | Modern web application (Info) | `/admin` | Informational | Already IGNORE |
+| 10049 | Storable / non-storable content (Info) | many | Expected | Dynamic pages send `no-store`, static assets are immutable. Already IGNORE |
+
+Every override is one rule ID with its own reason in `.zap/rules.tsv`; nothing is ignored globally.
+
+### Semgrep WARNING/INFO findings
+
+See the next table: run 48975001130 is the first that scans at every severity.
+
+## CI findings reviewed (12 Dec 2026)
+
+Source: run 48975001130 (`security-hardening` @ 1df40ee), all 7 jobs green. Semgrep: the SARIF, read in full (598 rules, **2** findings). ZAP: the job log, which lists every alert (0 FAIL, 4 WARN, 5 IGNORE, 62 PASS).
+
+| Tool | Rule | Location | Verdict | Action | SEC |
+|---|---|---|---|---|---|
+| Semgrep | `dependabot-missing-cooldown` (warning) ×2 | `.github/dependabot.yml` npm and github-actions | Real, low | Fixed: 7-day cooldown on both, so a malicious new release is usually pulled before it is proposed. Security updates aren't delayed | SEC-66 |
+| ZAP | 10055 CSP wildcard | all pages | **Real, low** | Fixed: only the host of `SUPABASE_URL`. The rule stays at WARN for the accepted `style-src 'unsafe-inline'` (SEC-30) | SEC-68 |
+| ZAP | 10031 user-controllable attribute (potential XSS) | `/book?court=…&date=…&sport=…&time=…` | False positive | Probed every parameter: nothing runs and no element or attribute is created; input appears only inside Next.js's escaped script string. WARN + regression test | SEC-68 |
+| ZAP | 10044 big redirect | `/admin` | False positive | Public page shell, no admin data (checked earlier). WARN | – |
+| ZAP | 90004 COEP missing | pages | Accepted | `require-corp` would break Razorpay, Turnstile and the map. WARN | SEC-65 |
+| ZAP | 10038 CSP missing | `/api` | Was real | **Now passes**, confirming the fix | SEC-65 |
+| ZAP | 10019, 10049, 10094, 10109, 90005 | various | Informational / false positive | IGNORE, each with its reason in `.zap/rules.tsv` | – |
+
+No `nosemgrep` comments and no rule disabled for the whole repository. GitHub also warns that the pinned actions target Node 20 and run on Node 24; they work, and Dependabot will propose newer versions.
+
 ## 7. CI pipeline (`.github/workflows/security.yml`)
 
 | Job | What it does | Fails the build when | Local result |
 |---|---|---|---|
-| unit | `npm ci`, typecheck, `npm test` (PGlite) | any test fails | 121 passed, 8 skipped |
-| concurrency | `postgres:17` service; `npm run test:concurrency` and `npm run test:realdb` | any test fails | 8/8 and 129/129 (embedded Postgres 17) |
-| e2e | Playwright desktop + mobile, incl. HTTP security specs | any test fails | 32 passed, 14 skipped (desktop-only) |
-| secrets | gitleaks over the full history (`fetch-depth: 0`) | any leak found | not run locally; regex scan: 0 hits |
-| sast | semgrep `p/nextjs p/typescript p/secrets p/owasp-top-ten` | any ERROR finding | not run locally |
+| unit | `npm ci`, typecheck, `npm test` (PGlite) | any test fails | 154 passed, 11 skipped |
+| concurrency | `postgres:17` service; `npm run test:concurrency` and `npm run test:realdb` | any test fails | 11/11 and 165/165 (embedded Postgres 17) |
+| e2e | Playwright desktop + mobile, incl. HTTP security specs | any test fails | 52 passed, 20 skipped (desktop-only) |
+| secrets | gitleaks over the full history (`fetch-depth: 0`), config `.gitleaks.toml` | any leak found | not run locally; regex scan: 0 hits |
+| sast | semgrep `p/nextjs p/typescript p/secrets p/owasp-top-ten`, every severity into the SARIF | any ERROR-level result | not run locally |
 | audit | `npm audit --omit=dev --audit-level=high` | high/critical advisory | 0 vulnerabilities |
-| zap | ZAP baseline against a local build, rules in `.zap/rules.tsv` | a FAIL-level rule fires | not run locally |
+| zap | ZAP baseline against a local build, rules in `.zap/rules.tsv` (`fail_action: true`, `-I`) | a FAIL-level rule fires (warnings only reported) | not run locally |
 
 All jobs use mock providers and throwaway databases; no secrets are needed. Reports are uploaded as build artifacts. `.zap/rules.tsv` ignores only informational rules (timestamps, comments in minified bundles) and keeps the `style-src 'unsafe-inline'` finding as a warning (accepted, SEC-30).
 
-**Status: the workflow has not run yet** (branch not pushed). After the first run, record any semgrep/ZAP/gitleaks findings here as new SEC entries — fix them or mark them accepted with a reason.
+**Latest: all 7 jobs pass on `security-hardening` @ 36679c8** (unit, real Postgres, Playwright desktop + mobile, gitleaks, semgrep, npm audit, ZAP).
+
+**CI results (GitHub Actions, 19 Nov 2026)** — runs on `main` @ 28f1efd and `security-hardening` @ 769a45a (P1) and 4647baa (P2):
+
+| Job | Result | Notes |
+|---|---|---|
+| unit, concurrency, e2e | ✅ pass on all three | |
+| semgrep (`p/nextjs p/typescript p/secrets p/owasp-top-ten`, fail on ERROR) | ✅ pass | No ERROR-level findings. WARNING/INFO findings, if any, are only in the `semgrep` artifact (needs a GitHub login to download) — not reviewed. |
+| npm audit (production, high+) | ✅ pass | 0 vulnerabilities |
+| ZAP baseline | ✅ pass | No FAIL-level rule fired. WARN-level alerts are only in the `zap-report` artifact — not reviewed. |
+| **gitleaks (full history)** | ❌ failed on those three runs → ✅ fixed | 9 findings, all test fixtures (SEC-64). Reviewed and allowlisted by exact value + file in `.gitleaks.toml`; a local full-history scan with the CI version is clean. |

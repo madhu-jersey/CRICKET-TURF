@@ -43,7 +43,7 @@ if (process.env.TEST_DATABASE_URL) {
     code = await run({ ...process.env, TEST_DATABASE_URL: `postgres://postgres:postgres@localhost:${port}/bba_test` });
   } finally {
     await pg.stop();
-    rmSync(dir, { recursive: true, force: true });
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); // Windows can hold a lock briefly after Postgres stops
   }
 }
 process.exit(code);

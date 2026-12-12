@@ -122,6 +122,52 @@ test("walk-in: create a booking from the phone", async ({}, info) => {
   await checkLayout(info, "walk-in after booking");
 });
 
+test("SEC-67 walk-in: a slow grid answer for the first date can't replace the grid of the date picked meanwhile", async ({}, info) => {
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  let seen!: () => void;
+  const requested = new Promise<void>((r) => (seen = r));
+  let held = false;
+  await page.route("**/api/admin/availability?*", async (route) => {
+    if (!held) {
+      held = true;
+      seen();
+      await gate; // hold the very first grid answer (today)
+    }
+    await route.continue().catch(() => {}); // may have been aborted by the newer request
+  });
+  try {
+    await page.goto("/admin/walk-in");
+    await requested;
+    const st = page.getByTestId("walkin-grid-state");
+    await page.getByLabel("Date", { exact: true }).fill(istDate(info.project.name === "mobile" ? 6 : 5));
+    const chosen = (await st.getAttribute("data-selection"))!;
+    await expect(st).toHaveAttribute("data-grid-for", chosen);
+    release();
+    await page.waitForLoadState("networkidle");
+    await expect(st).toHaveAttribute("data-selection", chosen);
+    await expect(st).toHaveAttribute("data-grid-for", chosen);
+  } finally {
+    release();
+    await page.unroute("**/api/admin/availability?*");
+  }
+});
+
+test("SEC-67 schedule: quick day changes always show the day in the address", async () => {
+  await page.goto("/admin/schedule");
+  const dateBox = page.locator('main input[type="date"][aria-label="Date"]');
+  const next = page.getByRole("button", { name: "Next day" });
+  await next.click();
+  await next.click();
+  await next.click();
+  await page.waitForLoadState("networkidle");
+  await expect(async () => {
+    const inUrl = new URL(page.url()).searchParams.get("date");
+    expect(inUrl).toBeTruthy();
+    expect(await dateBox.inputValue()).toBe(inUrl);
+  }).toPass({ timeout: 15_000 });
+});
+
 test("bookings list: search finds the walk-in and the drawer opens", async ({}, info) => {
   await page.goto("/admin/bookings");
   await checkLayout(info, "bookings list");
@@ -152,4 +198,24 @@ test("settings: change a value, save, and it sticks after reload", async ({}, in
   await page.locator("#s-maxDaysAhead").fill(before);
   await page.getByTestId("save-settings").click();
   await expect(page.getByText("Settings saved.")).toBeVisible();
+});
+
+// Owner pages used less often at the ground, but still on a phone. One test with soft checks so a
+// run reports every page's problems at once. [SEC-63]
+test("owner pages (overview, pricing, courts, gallery, team, audit, outbox, customers, blocked) load and pass the phone layout check", async ({}, info) => {
+  for (const [path, heading] of [
+    ["/admin", "Overview"],
+    ["/admin/pricing", "Pricing"],
+    ["/admin/courts", "Courts & hours"],
+    ["/admin/gallery", "Gallery"],
+    ["/admin/team", "Team"],
+    ["/admin/audit", "Audit log"],
+    ["/admin/messages", "Message outbox"],
+    ["/admin/customers", "Customers"],
+    ["/admin/blocked", "Blocked slots"],
+  ] as const) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();
+    if (info.project.name === "mobile") expect.soft(await layoutProblems(page), `${heading} on mobile`).toEqual([]);
+  }
 });

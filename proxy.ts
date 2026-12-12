@@ -4,13 +4,15 @@
  * and Cloudflare Turnstile) can run. [SEC-21]
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { supabaseImageHost } from "@/lib/image-hosts";
 
 export function buildCsp(nonce: string, dev = process.env.NODE_ENV !== "production") {
+  const imageHost = supabaseImageHost();
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     "script-src": ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "https://checkout.razorpay.com", "https://challenges.cloudflare.com", ...(dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", "https://images.unsplash.com", "https://*.supabase.co"],
+    "img-src": ["'self'", "data:", "blob:", "https://images.unsplash.com", ...(imageHost ? [`https://${imageHost}`] : [])],
     "font-src": ["'self'"],
     "connect-src": ["'self'", "https://api.razorpay.com", "https://lumberjack.razorpay.com", "https://challenges.cloudflare.com", ...(dev ? ["ws:", "wss:"] : [])],
     "frame-src": ["https://api.razorpay.com", "https://checkout.razorpay.com", "https://www.google.com", "https://maps.google.com", "https://challenges.cloudflare.com"],

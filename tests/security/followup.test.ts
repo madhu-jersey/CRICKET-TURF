@@ -104,7 +104,8 @@ describe("SEC-35 trusted devices", () => {
     const token = issueTrustToken(phone, 0);
     expect(await checkTrustToken(token, phone)).toBe(true);
     expect(await checkTrustToken(token, "+919877700002")).toBe(false); // phone A's cookie never verifies phone B
-    expect(await checkTrustToken(token.slice(0, -2) + "00", phone)).toBe(false); // tampered
+    const tampered = token.slice(0, -1) + (token.endsWith("0") ? "1" : "0"); // always differs; a fixed ending matched 1 token in 256
+    expect(await checkTrustToken(tampered, phone)).toBe(false);
     await db.update(schema.customers).set({ trustEpoch: 1 }).where(eq(schema.customers.phone, phone)); // owner revoked
     expect(await checkTrustToken(token, phone)).toBe(false);
     const t2 = issueTrustToken(phone, 1);
@@ -157,7 +158,10 @@ describe("SEC-37 shared availability limiter + cache", () => {
     const a = new PgCounterStore();
     const b = new PgCounterStore();
     const results: boolean[] = [];
-    for (let i = 0; i < 6; i++) results.push(await windowLimit("avail-test", 4, 60_000, NOW, i % 2 ? a : b));
+    // Real "now": the store's cleanup compares against the real clock, so a stale timestamp could see
+    // its window deleted mid-test on a slow run.
+    const now = new Date();
+    for (let i = 0; i < 6; i++) results.push(await windowLimit("avail-test", 4, 60_000, now, i % 2 ? a : b));
     expect(results.filter(Boolean)).toHaveLength(4);
     const rows = await db.select().from(schema.counters);
     expect(rows.filter((r) => r.key.startsWith("avail-test"))).toHaveLength(1); // one row per window, not per request
