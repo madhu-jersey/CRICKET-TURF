@@ -17,3 +17,4 @@
 10019	IGNORE	Content-Type missing: only on the 308 trailing-slash redirect (/booking/ -> /booking), which has no body
 120000	WARN	sessionStorage: bba-booking-form keeps the customer's own unfinished form (name, phone, chosen slot, hold) in their own tab; no tokens (session cookies are httpOnly); cleared when the tab closes
 90005	IGNORE	Sec-Fetch-* missing: these are request headers; the alert is about ZAP's own requests, not our responses
+10031	WARN	User-controllable attribute on /book: false positive, checked 12 Dec 2026 (input only lands in an escaped JS string; http.spec.ts SEC-68 probes it). Kept visible

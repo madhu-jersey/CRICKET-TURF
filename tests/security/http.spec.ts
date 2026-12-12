@@ -78,6 +78,7 @@ test("SEC-21 security headers are present", async ({ request }) => {
   expect(h["content-security-policy"]).toMatch(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/);
   expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(h["content-security-policy"]).toContain("object-src 'none'");
+  expect(h["content-security-policy"]).not.toContain("*"); // no wildcard hosts [SEC-68]
   expect(h["x-frame-options"]).toBe("DENY");
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
@@ -523,4 +524,18 @@ test("SEC-67 both availability endpoints say which court and IST date they built
   expect(adm.date).toBe(date);
   expect(Array.isArray(adm.slots)).toBe(true);
   await anon.dispose();
+});
+
+test("SEC-68 booking page address parameters can't inject markup or script (ZAP 10031)", async ({ page }) => {
+  const payloads = [`"><img src=x onerror=window.__x=1>`, `' onmouseover='window.__x=1`, "</script><script>window.__x=1</script>"];
+  for (const param of ["court", "date", "sport", "time"]) {
+    for (const p of payloads) {
+      await page.goto(`/book?${new URLSearchParams({ sport: "cricket", [param]: p })}`);
+      const found = await page.evaluate(() => ({
+        ran: "__x" in window,
+        injected: document.querySelectorAll('img[src="x"], [onmouseover], [onerror]').length,
+      }));
+      expect(found, `${param}=${p}`).toEqual({ ran: false, injected: 0 });
+    }
+  }
 });

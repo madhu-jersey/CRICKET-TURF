@@ -1,4 +1,7 @@
 import type { NextConfig } from "next";
+import { supabaseImageHost } from "./lib/image-hosts";
+
+const imageHost = supabaseImageHost();
 
 const nextConfig: NextConfig = {
   turbopack: { root: process.cwd() },
@@ -8,8 +11,8 @@ const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
-      // Gallery uploads with STORAGE_PROVIDER=supabase (public bucket URLs).
-      { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
+      // Gallery uploads with STORAGE_PROVIDER=supabase (public bucket URLs): our project only. [SEC-68]
+      ...(imageHost ? [{ protocol: "https" as const, hostname: imageHost, pathname: "/storage/v1/object/public/**" }] : []),
     ],
     formats: ["image/avif", "image/webp"],
   },
