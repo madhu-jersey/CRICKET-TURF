@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { siteConfig } from "@/config/site";
 import { getBookingByCode, netPaid } from "@/lib/booking/data";
+import { balanceApplies } from "@/lib/booking/balance";
 import { holdResponseFor, previewCustomerRefund } from "@/lib/booking/service";
 import { getVerifiedPhone, maskPhone } from "@/lib/auth/phone";
 import { formatDate, formatTimeRange } from "@/lib/time";
@@ -106,10 +107,12 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
               <div><dt className="text-zinc-500">Phone</dt><dd className="font-semibold">{maskPhone(d.customer.phone)}</dd></div>
               <div><dt className="text-zinc-500">Total</dt><dd className="font-semibold">{inr(b.totalAmount)}{b.discountAmount > 0 && <span className="block text-xs font-semibold text-emerald-700">You saved {inr(b.discountAmount)} (first booking)</span>}</dd></div>
               <div><dt className="text-zinc-500">{b.status === "PENDING_PAYMENT" ? "Advance due" : "Paid online"}</dt><dd className="font-semibold">{inr(b.status === "PENDING_PAYMENT" ? b.advanceAmount : paidOnline)}</dd></div>
-              <div className="col-span-2 rounded-xl bg-zinc-50 px-3 py-2">
-                <dt className="text-zinc-500">Balance at venue</dt>
-                <dd className="font-display text-2xl font-bold">{b.balancePaidAt ? "Paid" : inr(b.balanceAmount)}</dd>
-              </div>
+              {balanceApplies(b.status) && (
+                <div className="col-span-2 rounded-xl bg-zinc-50 px-3 py-2">
+                  <dt className="text-zinc-500">Balance at venue</dt>
+                  <dd className="font-display text-2xl font-bold">{b.balancePaidAt ? "Paid" : inr(b.balanceAmount)}</dd>
+                </div>
+              )}
               {b.refundAmount > 0 && (
                 <div className="col-span-2"><dt className="text-zinc-500">Refunded</dt><dd className="font-semibold">{inr(b.refundAmount)}</dd></div>
               )}

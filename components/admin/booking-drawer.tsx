@@ -6,6 +6,7 @@ import { adminApi } from "@/lib/admin/client";
 import { Button } from "@/components/ui/button";
 import { Alert, Input, Label, Select } from "@/components/ui/field";
 import { StatusBadge } from "@/components/admin/shell";
+import { balanceApplies } from "@/lib/booking/balance";
 import { inr } from "@/lib/utils";
 
 type Detail = {
@@ -107,7 +108,7 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
               <div><dt className="text-zinc-500">WhatsApp</dt><dd className="font-semibold">{d.customer.whatsappOptIn ? "Opted in" : "No"}</dd></div>
               <div><dt className="text-zinc-500">Total</dt><dd className="font-semibold">{inr(b.totalAmount)}{b.discountAmount > 0 && <span className="block text-xs text-emerald-700">after {inr(b.discountAmount)} new-customer discount</span>}</dd></div>
               <div><dt className="text-zinc-500">Collected (net)</dt><dd className="font-semibold">{inr(d.paid)}</dd></div>
-              <div><dt className="text-zinc-500">Balance</dt><dd className="font-semibold">{b.balancePaidAt ? "Paid" : inr(b.balanceAmount)}</dd></div>
+              <div><dt className="text-zinc-500">Balance</dt><dd className="font-semibold">{b.balancePaidAt ? "Paid" : balanceApplies(b.status) ? inr(b.balanceAmount) : "—"}</dd></div>
               <div><dt className="text-zinc-500">Refunded</dt><dd className="font-semibold">{inr(b.refundAmount)}</dd></div>
               {b.refundPendingAmount > 0 && (
                 <div className="col-span-2" data-testid="refund-pending"><dt className="text-zinc-500">Refund pending</dt><dd className="font-semibold text-amber-700">{inr(b.refundPendingAmount)} — the payment provider refused it; retried automatically every 15 minutes</dd></div>

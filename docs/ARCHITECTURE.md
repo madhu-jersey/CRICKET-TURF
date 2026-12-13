@@ -1264,11 +1264,11 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 
 | Suite | File(s) | Tests |
 |---|---|---|
-| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3 | 55 |
+| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 7 | 62 |
 | Integration | `booking.test.ts` | 26 |
 | Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 12, `hardening-p3.test.ts` 5 | 87 |
 | Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **179** (168 pass + 11 skipped on PGlite; 179/179 on real Postgres) |
+| **Vitest total** | | **186** (175 pass + 11 skipped on PGlite; 186/186 on real Postgres) |
 | E2E | `booking.spec.ts` 5, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 17 desktop, 16 mobile |
 | HTTP security | `http.spec.ts` | 19 (desktop only) |
 | **Playwright total** | 36 tests × 2 projects | **52 pass, 20 skipped** (desktop-only on mobile) |

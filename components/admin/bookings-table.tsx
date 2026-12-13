@@ -3,12 +3,10 @@
 import { useState } from "react";
 import { BookingDrawer } from "@/components/admin/booking-drawer";
 import { StatusBadge } from "@/components/admin/shell";
+import { balanceApplies } from "@/lib/booking/balance";
 import { inr } from "@/lib/utils";
 
 type Row = { id: string; code: string; startAt: string; endAt: string; status: string; source: string; total: number; balance: number; balancePaidAt: string | null; name: string; phone: string; court: string };
-
-/** Statuses where a balance can still be owed at the venue. */
-const LIVE = ["PENDING_PAYMENT", "CONFIRMED", "COMPLETED"];
 
 const fmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -33,7 +31,7 @@ export function BookingsTable({ rows, role }: { rows: Row[]; role: "OWNER" | "ST
                 <span className="font-mono text-xs text-zinc-500">{r.code} · {r.source.replace("_", "-").toLowerCase()}</span>
                 <span className="font-semibold tabular-nums">
                   {inr(r.total)}{" "}
-                  {!LIVE.includes(r.status) ? null : r.balancePaidAt || r.balance === 0 ? <span className="text-emerald-700">· paid</span> : <span className="text-amber-700">· due {inr(r.balance)}</span>}
+                  {!balanceApplies(r.status) ? null : r.balancePaidAt || r.balance === 0 ? <span className="text-emerald-700">· paid</span> : <span className="text-amber-700">· due {inr(r.balance)}</span>}
                 </span>
               </div>
             </button>
@@ -67,7 +65,7 @@ export function BookingsTable({ rows, role }: { rows: Row[]; role: "OWNER" | "ST
                 <td className="px-4 py-3">{r.name}<span className="block text-xs text-zinc-500">{r.phone}</span></td>
                 <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                 <td className="px-4 py-3 text-right tabular-nums">{inr(r.total)}</td>
-                <td className="px-4 py-3 text-right tabular-nums">{!LIVE.includes(r.status) ? <span className="text-zinc-400">—</span> : r.balancePaidAt || r.balance === 0 ? <span className="text-emerald-700">paid</span> : inr(r.balance)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{!balanceApplies(r.status) ? <span className="text-zinc-400">—</span> : r.balancePaidAt || r.balance === 0 ? <span className="text-emerald-700">paid</span> : inr(r.balance)}</td>
                 <td className="px-4 py-3 text-right">
                   <button onClick={() => setOpen(r.id)} className="rounded-lg border border-zinc-300 px-3 py-1 text-xs font-bold hover:border-ink">Manage</button>
                 </td>

@@ -35,6 +35,7 @@ test("cancel with refund (more than 2 hours ahead)", async ({ page }, info) => {
   await page.getByTestId("mock-success").click();
   await expect(page.getByTestId("booking-status")).toHaveText("Confirmed");
 
+  await expect(page.getByText("Balance at venue")).toBeVisible();
   await expect(page.getByText("Cancel now and get ₹300 back.")).toBeVisible();
   await page.getByRole("button", { name: "Cancel booking" }).click();
   // Money back needs a new code, even though this phone was just verified on this device. [SEC-43]
@@ -57,6 +58,7 @@ test("cancel with refund (more than 2 hours ahead)", async ({ page }, info) => {
   await page.reload();
   await expect(page.getByTestId("refund-sent")).toContainText("Refund of ₹300 sent");
   await expect(page.getByTestId("booking-status")).toHaveText("Cancelled · refunded");
+  await expect(page.getByText("Balance at venue")).toHaveCount(0); // nothing is owed after a cancel
   await expect(page.getByTestId("booking-code")).toHaveText(code);
 });
 
