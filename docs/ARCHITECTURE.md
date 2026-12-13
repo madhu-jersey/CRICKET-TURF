@@ -975,7 +975,7 @@ All handlers are in `app/api/**/route.ts`, wrapped by `lib/errors.ts › handle(
 | POST `/api/admin/walk-in` | STAFF | — | walkInSchema | CONFIRMED booking (+ Payment) | `app/api/admin/walk-in/route.ts` |
 | GET `/api/admin/bookings/[id]` | STAFF | — | — | booking details | `app/api/admin/bookings/[id]/route.ts` |
 | POST `/api/admin/bookings/[id]` | STAFF; refunds OWNER | resend 3/h per booking | `action`: balance_paid, complete, no_show, resend, cancel (refundMode FULL/PARTIAL/NONE, amount, reason), refund (amount), mark_refunded_manually (owner) | per action | same |
-| GET `/api/admin/bookings/export` | OWNER | — | same filters as the list | CSV with BOM, formula-safe | `app/api/admin/bookings/export/route.ts` |
+| GET `/api/admin/bookings/export` | OWNER | — | same filters as the list | CSV with BOM, formula-safe; balance cells empty when nothing is owed | `app/api/admin/bookings/export/route.ts` |
 | POST/DELETE `/api/admin/blocks` | OWNER | — | court, date/time range, reason, note, `repeatWeekly` 0–26 extra weeks; DELETE by `id` or `group` | blocks (refused if overlapping a live booking); cache invalidated | `app/api/admin/blocks/route.ts` |
 | PATCH `/api/admin/courts` | OWNER | — | id, name?, isActive?, hours[]? | court + hours | `app/api/admin/courts/route.ts` |
 | PUT `/api/admin/pricing` | OWNER | — | courtId, dayType, rules[≤24], applyToSport? | replaces that day type's rules for the court (or every court of the sport) | `app/api/admin/pricing/route.ts` |
@@ -1264,14 +1264,14 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 
 | Suite | File(s) | Tests |
 |---|---|---|
-| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 7 | 62 |
+| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 13 | 68 |
 | Integration | `booking.test.ts` | 26 |
 | Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 12, `hardening-p3.test.ts` 5 | 87 |
 | Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **186** (175 pass + 11 skipped on PGlite; 186/186 on real Postgres) |
+| **Vitest total** | | **192** (181 pass + 11 skipped on PGlite; 192/192 on real Postgres) |
 | E2E | `booking.spec.ts` 5, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 17 desktop, 16 mobile |
-| HTTP security | `http.spec.ts` | 19 (desktop only) |
-| **Playwright total** | 36 tests × 2 projects | **52 pass, 20 skipped** (desktop-only on mobile) |
+| HTTP security | `http.spec.ts` | 20 (desktop only) |
+| **Playwright total** | 37 tests × 2 projects | **53 pass, 21 skipped** (desktop-only on mobile) |
 
 ### CI (`.github/workflows/security.yml`)
 

@@ -224,6 +224,30 @@ test("SEC-22 XSS payloads render as text in admin views and the CSV export", asy
   expect(await page.locator("img[src='x']").count()).toBe(0);
 });
 
+test("CSV export: a cancelled booking has empty balance cells", async () => {
+  const owner = await adminCtx("owner@demo.com");
+  const headers = { "x-csrf-token": await csrfOf(owner) };
+  const courtId = await cricketCourtId(owner);
+  const date = istDate(11);
+  const slot = await freeSlot(owner, courtId, date);
+  const w = await owner.post("/api/admin/walk-in", {
+    data: { courtId, date, times: [slot.time], name: "Csv Balance", phone: "9123400012", source: "PHONE", amountReceived: 0, paymentMode: "CASH" },
+    headers,
+  });
+  expect(w.status()).toBe(201);
+  const { id } = await w.json();
+  /** [Status, Balance, Balance paid] of this booking in the export. */
+  const cells = async () => {
+    const csv = await (await owner.get("/api/admin/bookings/export?q=9123400012", { headers })).text();
+    const [head, row] = csv.replace(/^\uFEFF/, "").split("\r\n").map((l) => l.slice(1, -1).split('","'));
+    return ["Status", "Balance", "Balance paid"].map((h) => row[head.indexOf(h)]);
+  };
+  expect(await cells()).toEqual(["CONFIRMED", String(slot.price), "no"]);
+  const x = await owner.post(`/api/admin/bookings/${id}`, { data: { action: "cancel", refundMode: "NONE" }, headers });
+  expect(x.status()).toBe(200);
+  expect(await cells()).toEqual(["CANCELLED", "", ""]);
+});
+
 test("SEC-19 oversized request bodies are rejected", async ({ request }) => {
   const r = await request.post(`${BASE}/api/otp/send`, { data: { phone: "9876543210", pad: "a".repeat(50_000) } });
   expect(r.status()).toBe(400);
