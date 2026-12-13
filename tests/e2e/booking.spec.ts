@@ -42,8 +42,10 @@ test("cancel with refund (more than 2 hours ahead)", async ({ page }, info) => {
   const otp = (await page.getByTestId("dev-otp-code").textContent())!.trim();
   await page.getByLabel("Digit 1").fill(otp);
   await page.getByTestId("confirm-cancel").click();
-  await expect(page.getByText(/₹300 will be refunded/)).toBeVisible();
+  // The page refreshes itself after a cancel; the refund message must outlive that, and a reload. [SEC-69]
+  await expect(page.getByTestId("refund-sent")).toContainText("Refund of ₹300 sent");
   await page.reload();
+  await expect(page.getByTestId("refund-sent")).toContainText("Refund of ₹300 sent");
   await expect(page.getByTestId("booking-status")).toHaveText("Cancelled · refunded");
   await expect(page.getByTestId("booking-code")).toHaveText(code);
 });

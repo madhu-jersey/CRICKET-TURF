@@ -18,7 +18,7 @@
 | Low | 25 | 24 | 1 | – |
 | Info | – | – | 3 | 1 (Supabase RLS, if used) |
 
-Counts include the follow-up rounds (SEC-33 → SEC-68). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
+Counts include the follow-up rounds (SEC-33 → SEC-69). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
 
 **Overall risk after fixes: Low.** Every Critical, High and Medium issue is fixed and covered by an automated test. The code is **safe to go live once the go-live checklist (§5) is done**. The new startup check refuses to run a live (`DEMO_MODE=false`) server until the critical items are set.
 
@@ -362,7 +362,7 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 
 **Tests (after the hardening round, 19 Nov 2026):** Vitest 165 tests — 154 pass + 11 real-Postgres-only skipped on PGlite, **165/165 on real Postgres 17**; race + deploy-migrate suite 11/11; Playwright **37 pass**, 17 skipped (desktop-only tests on the mobile project). Typecheck clean.
 
-### Public-repository round (SEC-65 → SEC-68)
+### Public-repository round (SEC-65 → SEC-69)
 
 ### SEC-65 — Unknown /api paths had no CSP; no Cross-Origin-Resource-Policy · **Low** · Fixed
 - **Proof:** ZAP (run 44472885636) — `GET /api` returned an HTML 404 without a CSP (`proxy.ts` covers pages only), and pages/robots/sitemap had no CORP.
@@ -386,6 +386,13 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 - **Problem:** the CSP's `img-src` and the Next.js image optimiser both allowed `https://*.supabase.co`. Anyone can create a Supabase project, so (1) if markup were ever injected, an image URL could carry data to an attacker's project, and (2) strangers could run their own images through our optimiser at our cost. No injection is known; this is defence in depth.
 - **Fix:** `lib/image-hosts.ts` allows only the exact https host of `SUPABASE_URL`, or none when it is empty; `proxy.ts` (CSP) and `next.config.ts` (optimiser) both use it. `SUPABASE_URL` must also be set at **build** time.
 - **Tests:** `tests/unit/image-hosts.test.ts` (3); `http.spec.ts › SEC-21` (no `*` anywhere in the CSP). Checked by hand on a local build: the optimiser answers 400 for another project's image.
+
+### SEC-69 — The refund message vanished right after a customer cancelled · **Low** · Fixed
+- **Found by:** `booking.spec.ts › cancel with refund` failed once in CI, on a Dependabot pull request that only changed a CI upload step. The cause was a product bug, not the test.
+- **Root cause:** the cancel box showed "₹300 will be refunded" and then refreshed the page. The booking was now cancelled, so the page no longer drew that box, and the message went with it. It could flash by too quickly to read. If the refund had failed, the box said "check this page for the refund status", but the page showed only "Cancelled by customer". No money was affected: failed refunds are still recorded and retried (SEC-45).
+- **Fix:** `components/booking/refund-status.tsx` draws the refund from the booking itself (`refundAmount`, `refundPendingAmount`), so it stays after the refresh and on every later visit, for sent, pending and partly sent refunds.
+- **Tests:** `tests/unit/refund-status.test.ts` (3); `booking.spec.ts › cancel with refund` checks the message after the refresh and again after a reload.
+- **Also corrected:** the SEC-20 photo test never wrote GPS data (it used a key `sharp` ignored, and newer versions refuse). It now embeds a location, proves it is in the original photo, then proves it is gone from ours. The product was right.
 
 ### SEC-28 — Dev dependency advisory (picomatch ReDoS via vitest) · **Low** · Fixed (resolved upstream)
 - Earlier: 5 high advisories in `picomatch` inside the test runner. Re-checked 18 Nov 2026: `npm audit` and `npm audit --omit=dev` both report **0 vulnerabilities**. CI now fails on any high advisory in production dependencies.

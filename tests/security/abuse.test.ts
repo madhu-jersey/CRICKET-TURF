@@ -295,9 +295,10 @@ describe("SEC-20 image uploads", () => {
   it("re-encoding strips EXIF/GPS metadata", async () => {
     const withGps = await sharp({ create: { width: 400, height: 300, channels: 3, background: "#0b2a19" } })
       .jpeg()
-      .withExifMerge({ IFD0: { Copyright: "secret-location" }, GPS: { GPSLatitudeRef: "N" } } as never)
+      .withExifMerge({ IFD0: { Copyright: "secret-owner" }, IFD3: { GPSMapDatum: "secret-location" } }) // IFD3 = GPS
       .toBuffer();
-    expect((await sharp(withGps).metadata()).exif).toBeDefined();
+    // Make sure the location really is in the original, or the check below proves nothing.
+    expect((await sharp(withGps).metadata()).exif?.toString("latin1")).toContain("secret-location");
     const clean = await sanitizeImage(new Uint8Array(withGps));
     const meta = await sharp(clean).metadata();
     expect(meta.format).toBe("webp");

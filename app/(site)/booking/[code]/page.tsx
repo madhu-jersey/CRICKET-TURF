@@ -10,6 +10,7 @@ import { bookingCodeSchema } from "@/lib/validation";
 import { PaymentPanel } from "@/components/booking/payment-panel";
 import { Celebrate, SuccessTick } from "@/components/booking/celebrate";
 import { CancelBooking } from "@/components/booking/cancel-booking";
+import { RefundStatus } from "@/components/booking/refund-status";
 import { ButtonLink } from "@/components/ui/button";
 import { Alert } from "@/components/ui/field";
 import { inr } from "@/lib/utils";
@@ -116,7 +117,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             {hold && <PaymentPanel hold={hold} />}
             {b.status === "PENDING_PAYMENT" && !hold && <Alert tone="warn">The payment window for this booking has closed.</Alert>}
             {b.status === "EXPIRED" && <Alert tone="warn">This hold expired before payment completed, so the slot was released.</Alert>}
-            {(b.status === "CANCELLED" || b.status === "REFUNDED") && b.cancelReason && <Alert tone="info">{b.cancelReason}{b.refundAmount > 0 ? ` — ${inr(b.refundAmount)} refunded.` : ""}</Alert>}
+            {(b.status === "CANCELLED" || b.status === "REFUNDED") && b.cancelReason && <Alert tone="info">{b.cancelReason}</Alert>}
+            <RefundStatus refunded={b.refundAmount} pending={b.refundPendingAmount} />
 
             {confirmed && (
               <div className="flex flex-wrap gap-3">
