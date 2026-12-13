@@ -44,6 +44,16 @@ test("cancel with refund (more than 2 hours ahead)", async ({ page }, info) => {
   await page.getByTestId("confirm-cancel").click();
   // The page refreshes itself after a cancel; the refund message must outlive that, and a reload. [SEC-69]
   await expect(page.getByTestId("refund-sent")).toContainText("Refund of ₹300 sent");
+  // …and be readable where the customer is left: fully on screen and below the sticky header.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const msg = document.querySelector('[data-testid="refund-sent"]')!.getBoundingClientRect();
+        const header = document.querySelector("header")!.getBoundingClientRect();
+        return msg.top >= header.bottom && msg.bottom <= window.innerHeight;
+      }),
+    )
+    .toBe(true);
   await page.reload();
   await expect(page.getByTestId("refund-sent")).toContainText("Refund of ₹300 sent");
   await expect(page.getByTestId("booking-status")).toHaveText("Cancelled · refunded");

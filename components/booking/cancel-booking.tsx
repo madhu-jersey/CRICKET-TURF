@@ -47,6 +47,9 @@ export function CancelBooking({
             : "Booking cancelled.",
       );
       setStage("done");
+      // The refreshed page is shorter and shows the result at the top; without this the customer is left
+      // further down, with the sticky header over the message. [SEC-69]
+      window.scrollTo({ top: 0 });
       router.refresh();
     } catch (e) {
       if (e instanceof ApiError && (e.code === "PHONE_NOT_VERIFIED" || e.code === "FORBIDDEN" || e.code === "FRESH_OTP_REQUIRED")) {
