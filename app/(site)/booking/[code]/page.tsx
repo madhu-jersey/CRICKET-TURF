@@ -59,6 +59,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const when = formatTimeRange(b.startAt, b.endAt);
   const status = STATUS[b.status] ?? { label: b.status, cls: "bg-zinc-200" };
   const confirmed = b.status === "CONFIRMED";
+  const cancelNote = b.status === "CANCELLED" || b.status === "REFUNDED" ? b.cancelReason : null;
 
   return (
     <div className="floodlit">
@@ -86,6 +87,14 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             </div>
             <span className={`rounded-full px-3 py-1 text-sm font-bold ${status.cls}`} data-testid="booking-status">{status.label}</span>
           </header>
+
+          {/* First in the card, so it is on screen right after a cancel, even on a small phone. [SEC-69] */}
+          {(cancelNote || b.refundAmount > 0 || b.refundPendingAmount > 0) && (
+            <div className="space-y-3 px-6 pt-6">
+              {cancelNote && <Alert tone="info">{cancelNote}</Alert>}
+              <RefundStatus refunded={b.refundAmount} pending={b.refundPendingAmount} />
+            </div>
+          )}
 
           <div className="grid gap-6 p-6 sm:grid-cols-[1fr_auto]">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-4 text-sm">
@@ -117,8 +126,6 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             {hold && <PaymentPanel hold={hold} />}
             {b.status === "PENDING_PAYMENT" && !hold && <Alert tone="warn">The payment window for this booking has closed.</Alert>}
             {b.status === "EXPIRED" && <Alert tone="warn">This hold expired before payment completed, so the slot was released.</Alert>}
-            {(b.status === "CANCELLED" || b.status === "REFUNDED") && b.cancelReason && <Alert tone="info">{b.cancelReason}</Alert>}
-            <RefundStatus refunded={b.refundAmount} pending={b.refundPendingAmount} />
 
             {confirmed && (
               <div className="flex flex-wrap gap-3">
