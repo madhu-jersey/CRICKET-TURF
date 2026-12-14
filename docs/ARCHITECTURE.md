@@ -793,7 +793,7 @@ flowchart LR
 2. Params are cleaned (`templates.ts › cleanParam()`: single line, names stripped of links and `<>{}`, max 120 chars, or 200 for `text`/`policy`). OTP codes are stored masked (`••••••`) when the WhatsApp OTP provider is used.
 3. `dispatchMessage()` tries up to 3 times (`MAX_MESSAGE_ATTEMPTS`), sleeping `MESSAGE_RETRY_BASE_MS × 2^(n−1)` between tries (1 s, then 2 s by default). Each try updates `attempts` and `error`, and the function returns the final status (`SENT`, `MOCKED` or `FAILED`). A failed message never fails a booking; only OTP delivery treats `FAILED` as an error (SEC-46), and OTPs use `dispatchOnce()` (one try, 5 s deadline) so the SMS fallback starts quickly (SEC-50).
 4. Providers: mock (status `MOCKED`), Meta Cloud API, generic BSP (section 12). Templates: `otp_code`, `booking_confirmed`, `booking_reminder`, `booking_cancelled`, `payment_failed_hold_expiring`, `admin_new_booking`, `admin_alert`, each in English and Telugu (`MESSAGE_LANGUAGE`).
-5. Owner alerts (`lib/alerts.ts › alertOwner(kind, text)`): one `admin_alert` per kind per IST day (dedupe key `alert:<kind>:<date>`), only if `Settings.ownerAlertPhone` is set; also audit `security.<kind>`. Kinds in use: `otp_cap_new_80/100`, `otp_cap_returning_80/100`, `booking_flood`, and per-event kinds for password changes and recovery-code use (these include a timestamp so each one is sent).
+5. Owner alerts (`lib/alerts.ts › alertOwner(kind, text)`, run through `runInBackground` so they finish after the response): one `admin_alert` per kind per IST day (dedupe key `alert:<kind>:<date>`), only if `Settings.ownerAlertPhone` is set; also audit `security.<kind>`. Kinds in use: `otp_cap_new_80/100`, `otp_cap_returning_80/100`, `booking_flood`, and per-event kinds for password changes and recovery-code use (these include a timestamp so each one is sent).
 6. Admin "Retry" (`POST /api/admin/messages/[id]/retry`, owner) resets attempts and dispatches again. Masked OTP rows can't be retried.
 7. Customers can opt out or in themselves (`POST /api/my-bookings/whatsapp`); the owner can change it from Customers.
 
@@ -1267,9 +1267,9 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 |---|---|---|
 | Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `pass-times.test.ts` 4, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 13, `local-host.test.ts` 12 | 84 |
 | Integration | `booking.test.ts` | 26 |
-| Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 12, `hardening-p3.test.ts` 5 | 87 |
+| Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 13, `hardening-p3.test.ts` 5 | 88 |
 | Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **208** (197 pass + 11 skipped on PGlite; 208/208 on real Postgres) |
+| **Vitest total** | | **209** (198 pass + 11 skipped on PGlite; 209/209 on real Postgres) |
 | E2E | `booking.spec.ts` 9, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 21 desktop, 20 mobile |
 | HTTP security | `http.spec.ts` | 21 (desktop only) |
 | **Playwright total** | 42 tests × 2 projects | **62 pass, 22 skipped** (desktop-only on mobile) |

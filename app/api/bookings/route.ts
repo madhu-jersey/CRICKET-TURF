@@ -17,7 +17,7 @@ export const POST = handle(async (req: Request) => {
   try {
     await enforceIpLimit("booking", ip, (await getSettings()).bookingPerIpHour);
   } catch (e) {
-    void alertOwner("booking_flood", "Many booking attempts from one network in the last hour — they are being blocked. Check Bookings for spam.");
+    alertOwner("booking_flood", "Many booking attempts from one network in the last hour — they are being blocked. Check Bookings for spam.");
     throw e;
   }
   const input = createBookingSchema.parse(await readJson(req));
