@@ -6,13 +6,14 @@ export const metadata: Metadata = { title: "Terms & conditions", alternates: { c
 
 export default function Terms() {
   return (
-    <LegalPage title="Terms & conditions" updated="November 2026">
+    <LegalPage title="Terms & conditions" updated="December 2026">
       <p>These terms apply to bookings made with {siteConfig.name}, {siteConfig.city}, {siteConfig.region} (&quot;we&quot;, &quot;the venue&quot;). By booking you agree to them.</p>
       <h2>Bookings</h2>
       <ul>
         <li>A booking is confirmed only after the advance payment succeeds and you receive a booking code.</li>
         <li>Prices are set by the venue and shown before you pay. The balance is payable at the venue before play.</li>
         <li>Please arrive 10 minutes early. Slots end on time so the next group can start; late arrival does not extend your slot.</li>
+        <li>A monthly pass is for the one daily hour you chose. It can&apos;t be moved to other hours or cancelled online.</li>
         <li>Cancellations and refunds follow our <a href="/refund-policy">cancellation & refund policy</a>.</li>
       </ul>
       <h2>Conduct & safety</h2>

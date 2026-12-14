@@ -11,9 +11,9 @@ export const GET = adminRoute("OWNER", async (req) => {
     { q: u.get("q") ?? undefined, from: u.get("from") ?? undefined, to: u.get("to") ?? undefined, sport: u.get("sport") ?? undefined, court: u.get("court") ?? undefined, status: u.get("status") ?? undefined, source: u.get("source") ?? undefined },
     { all: true },
   );
-  const header = ["Code", "Date", "Time", "Sport", "Court", "Customer", "Phone", "Status", "Source", "Total", "Advance", "Balance", "Balance paid", "Refunded", "Created"];
+  const header = ["Code", "Date", "Time", "Sport", "Court", "Customer", "Phone", "Status", "Source", "Total", "Advance", "Balance", "Balance paid", "Refunded", "Created", "Monthly pass"];
   const lines = rows.map((r) =>
-    [r.code, formatDate(r.startAt), formatTimeRange(r.startAt, r.endAt), r.sport, r.court, r.name, r.phone, r.status, r.source, r.total, r.advance, ...balanceCells(r), r.refund, r.createdAt.toISOString()].map(esc).join(","),
+    [r.code, formatDate(r.startAt), formatTimeRange(r.startAt, r.endAt), r.sport, r.court, r.name, r.phone, r.status, r.source, r.total, r.advance, ...balanceCells(r), r.refund, r.createdAt.toISOString(), r.passDay ? "yes" : ""].map(esc).join(","),
   );
   const csv = "﻿" + [header.map(esc).join(","), ...lines].join("\r\n");
   return new Response(csv, {

@@ -30,7 +30,7 @@ Status legend: ✅ done · ⏳ waiting for the owner · ⬜ not started
    ```powershell
    $env:DATABASE_URL = "<staging direct URL>"; npm run deploy:migrate
    ```
-   Then check `select name, "appliedAt" from "_migrations" order by name;` lists `0001_init.sql` … `0010_noshow_reset_autocomplete.sql`.
+   Then check `select name, "appliedAt" from "_migrations" order by name;` lists `0001_init.sql` … `0011_monthly_pass.sql`.
 4. Row Level Security on every table, no policies (SEC-32): run `scripts/supabase-rls.sql` in the SQL editor (or `psql`), then prove the anon key can read nothing (§6).
 5. Gallery: if `STORAGE_PROVIDER=supabase`, bucket `gallery` — public **read** only; no public insert/update/delete/list.
 6. Owner account (direct connection; **never** `db:seed` on staging):
@@ -77,7 +77,7 @@ Vercel Hobby can't run the per-minute schedule. Use cron-job.org (or Supabase `p
 |---|---|---|---|
 | Startup checks pass (deploy starts) | Vercel deployment log | ⬜ | |
 | `/api/health` 200 | curl | ⬜ | |
-| `_migrations` lists 0001–0010 | SQL | ⬜ | |
+| `_migrations` lists 0001–0011 | SQL | ⬜ | |
 | RLS: anon key reads nothing | `curl -H "apikey: <anon>" https://<project>.supabase.co/rest/v1/Booking` → empty / 401 | ⬜ | |
 | Race tests through the pooler | `npm run test:concurrency`, `npm run test:realdb` (`TEST_DATABASE_URL` = tests DB, pooled) | ⬜ | |
 | Race tests through the direct connection | same, direct URL | ⬜ | |

@@ -9,7 +9,7 @@ import { OtpVerify } from "@/components/booking/otp-verify";
 import { api, ApiError, cn, inr } from "@/lib/utils";
 import { siteConfig, type SportKey } from "@/config/site";
 
-type Row = { bookingCode: string; startAt: string; endAt: string; status: string; totalAmount: number; advanceAmount: number; balanceAmount: number; balancePaidAt: string | null; refundAmount: number; courtId: string; courtName: string; sport: SportKey };
+type Row = { bookingCode: string; startAt: string; endAt: string; status: string; totalAmount: number; advanceAmount: number; balanceAmount: number; balancePaidAt: string | null; refundAmount: number; courtId: string; courtName: string; sport: SportKey; passDaysLeft: number | null };
 
 const fmtDay = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
 const fmtTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
@@ -21,15 +21,17 @@ function BookingCard({ r, live }: { r: Row; live: boolean }) {
   const t = useT();
   const { phone } = useSite();
   const pending = r.status === "PENDING_PAYMENT";
-  const when = `${fmtDay.format(new Date(r.startAt))}, ${time(r.startAt)} – ${time(r.endAt)}`;
+  const isPass = r.passDaysLeft !== null;
+  const status = isPass && live && r.status !== "PENDING_PAYMENT" ? "CONFIRMED" : r.status;
+  const when = `${isPass ? `${t("From")} ` : ""}${fmtDay.format(new Date(r.startAt))}, ${time(r.startAt)} – ${time(r.endAt)}${isPass ? `, ${t("every day")}` : ""}`;
   const money = r.refundAmount > 0 ? `Refunded ${inr(r.refundAmount)}` : pending ? `Advance due ${inr(r.advanceAmount)}` : live ? `Paid ${inr(r.advanceAmount)} · Balance ${r.balancePaidAt ? "paid" : inr(r.balanceAmount)}` : `Total ${inr(r.totalAmount)}`;
   return (
     <li className="card p-5">
       <Link href={`/booking/${r.bookingCode}`} className="block">
         <span className="min-w-0 flex-1">
           <span className="flex items-start justify-between gap-2">
-            <span className="font-display text-xl font-semibold leading-tight">{t(siteConfig.sports[r.sport].label)}</span>
-            <span className={cn("shrink-0 text-[15px] font-medium", PILL[r.status] ?? "text-muted")}>{LABEL[r.status] ?? r.status}</span>
+            <span className="font-display text-xl font-semibold leading-tight">{t(isPass ? "Pickleball monthly pass" : siteConfig.sports[r.sport].label)}</span>
+            <span className={cn("shrink-0 text-[15px] font-medium", PILL[status] ?? "text-muted")}>{LABEL[status] ?? status}</span>
           </span>
           <span className="mt-0.5 block text-muted">{r.courtName}</span>
           <span className="mt-3 block font-medium tabular-nums">{when}</span>
@@ -40,6 +42,8 @@ function BookingCard({ r, live }: { r: Row; live: boolean }) {
       <div className="mt-4 flex gap-2">
         {pending && live ? (
           <ButtonLink href={`/booking/${r.bookingCode}`} className="flex-1">{t("Pay now")}</ButtonLink>
+        ) : live && isPass ? (
+          <ButtonLink href={`/booking/${r.bookingCode}`} variant="outline" className="flex-1">{t("See your pass")}</ButtonLink>
         ) : live ? (
           <>
             {/* Moving a booking is done by the venue, so this opens a ready-written WhatsApp message. */}
@@ -47,7 +51,7 @@ function BookingCard({ r, live }: { r: Row; live: boolean }) {
             <ButtonLink href={`/booking/${r.bookingCode}#cancel`} variant="outline" className="flex-1 px-2 !text-ember">{t("Cancel slot")}</ButtonLink>
           </>
         ) : (
-          <ButtonLink href={`/book?sport=${siteConfig.sports[r.sport].slug}&court=${r.courtId}`} variant="outline" className="flex-1">{t("Book again")}</ButtonLink>
+          <ButtonLink href={isPass ? "/pass" : `/book?sport=${siteConfig.sports[r.sport].slug}&court=${r.courtId}`} variant="outline" className="flex-1">{t("Book again")}</ButtonLink>
         )}
       </div>
     </li>
@@ -103,7 +107,7 @@ export function MyBookings() {
 
   if (stage === "list") {
     const now = Date.now();
-    const upcoming = rows.filter((r) => new Date(r.endAt).getTime() > now && ["CONFIRMED", "PENDING_PAYMENT"].includes(r.status)).reverse();
+    const upcoming = rows.filter((r) => (r.passDaysLeft ?? 0) > 0 || (new Date(r.endAt).getTime() > now && ["CONFIRMED", "PENDING_PAYMENT"].includes(r.status))).reverse();
     const past = rows.filter((r) => !upcoming.includes(r));
     const shown = tab === "upcoming" ? upcoming : past;
     return (

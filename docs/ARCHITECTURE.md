@@ -146,7 +146,7 @@ app/
     book/page.tsx            3-step booking form: slot, details, pay (server shell → components/booking/booking-form.tsx)
     booking/[code]/page.tsx  Booking status: details, QR, payment panel, cancel box
     my-bookings/page.tsx     OTP → list of the customer's bookings
-    pass/page.tsx            Pickleball monthly pass: daily hours free for 30 days → WhatsApp request (nothing is held or charged)
+    pass/page.tsx            Pickleball monthly pass: daily hours free for 30 days, price, details → holds 30 bookings, advance paid online
     gallery/page.tsx         Gallery grid with filters
     refund-policy/, terms/, privacy/, contact/   Legal pages
   admin/
@@ -158,7 +158,7 @@ app/
       account/               Password, phone, recovery codes (any admin)
   api/                       JSON route handlers (section 9)
 components/
-  booking/                   booking-form, otp-verify, payment-panel, cancel-booking, my-bookings, pass-form, celebrate
+  booking/                   booking-form, phone-check, otp-verify, payment-panel, cancel-booking, my-bookings, pass-form, celebrate
   admin/                     shell (nav), schedule, bookings-table, booking-drawer, walk-in-form, settings-form,
                              login-form, recovery-codes, team-manager, account-forms, gallery-manager, …
   site/, ui/                 Public layout pieces; buttons, fields, icons
@@ -291,6 +291,7 @@ Tables with no foreign keys (stand-alone): `OtpRequest`, `AuditLog`, `RateLimitH
 | holdExpiresAt | timestamptz | set while `PENDING_PAYMENT` |
 | cancelledAt, cancelReason | | |
 | idempotencyKey | text | UNIQUE |
+| passId, passDay | text, integer | monthly pass (0011): both or neither; `passDay` 1–30; UNIQUE together; only day 1 may have a price |
 | reminderSentAt, notes, createdAt, updatedAt | | |
 
 Indexes: (`courtId`, `startAt`), (`customerId`), (`status`, `holdExpiresAt`), (`offerDeviceId`) partial, (`refundPendingAmount`) partial where > 0.
@@ -394,6 +395,7 @@ Row locks (`SELECT … FOR UPDATE`): Customer row in `upsertCustomer()`; Payment
 | `0008_pending_refunds.sql` | `Booking.refundPendingAmount` (≥ 0) + partial index |
 | `0009_refund_reconcile.sql` | Payment in-flight refund key/amount/time; Booking `refundPendingSince`, `refundAttempts`, `refundNeedsManual` |
 | `0010_noshow_reset_autocomplete.sql` | `Customer.noShowResetAt`; `Settings.autoCompleteHours` (default 6, 0–72) |
+| `0011_monthly_pass.sql` | `Booking.passId` + `passDay` (1–30, unique together; only day 1 may have a price); `Settings.passDayPrice`, `passNightPrice`, `passAdvance` |
 
 `db/migration-list.ts` must list every file (a test checks); the live startup check uses it.
 
@@ -607,6 +609,15 @@ sequenceDiagram
 9. `holdResponseFor()` creates or reuses the payment order and returns amounts, `holdExpiresAt` and the order.
 
 Failure paths: provider error while creating the order → 502 `PROVIDER_ERROR`, but the hold already exists; the status page's "Retry payment" (`POST /api/bookings/[code]/pay`) creates the order later.
+
+#### Monthly pickleball pass
+
+A pass is the same hour on one pickleball court for 30 days, starting today or tomorrow. It is stored as 30 ordinary `Booking` rows that share a `passId` (`passDay` 1–30), so the `no_overlap` constraint protects each day. Day 1 carries the whole price and every payment; the others are worth 0.
+
+1. `POST /api/passes` → `createPassHold()`: the server prices it (`passPrice()`: hours from 18:00 cost `passNightPrice`, others `passDayPrice`; `passAdvance` is paid online), releases an older unpaid pass hold of the same customer, takes the court-day lock of all 30 days in date order, and inserts all rows in one statement. If the first court is lost it tries the next.
+2. Payment confirms all 30 days. If the hold had run out, every day is checked again: one day sold or blocked meanwhile means nothing is kept and the advance is refunded automatically.
+3. After payment the customer can't cancel online and nothing is refunded (`PASS_POLICY` in `lib/policy.ts`). The venue can free one day, cancel the whole pass from day 1 (with a refund if the owner chooses), or stop the remaining days (owner only, no refund).
+4. A pass counts as one booking for the per-number limits, gets one reminder, gives no first-booking discount, and its missed days don't count towards no-show blocking. Lists and the CSV show day 1 only; the Schedule shows every day.
 
 ### 6.4 Payment
 
@@ -948,6 +959,7 @@ All handlers are in `app/api/**/route.ts`, wrapped by `lib/errors.ts › handle(
 | POST `/api/otp/send` | none (+ Turnstile) | 3/15 min per phone; `otpSendPerIpHour`/h per IP; daily caps | `phone` or `bookingCode`, `turnstileToken?`, `fresh?` | sends code, or `{trusted:true}` + `bba_vp` | `app/api/otp/send/route.ts` |
 | POST `/api/otp/verify` | none | `otpVerifyPerIpHour`/h per IP; 5 tries per code | `phone` or `bookingCode`, `code` | sets `bba_vp` (otp) and `bba_td` | `app/api/otp/verify/route.ts` |
 | POST `/api/bookings` | `bba_vp` | `bookingPerIpHour`/h per IP; per-phone limits | courtId, date, times[1–8], name, whatsappOptIn, acceptTerms, idempotencyKey | 201 hold + order; Customer upsert, Booking, Payment CREATED | `app/api/bookings/route.ts` |
+| POST `/api/passes` | `bba_vp` | `bookingPerIpHour`/h per IP (shared with bookings); per-phone limits | start, time, name, whatsappOptIn, acceptTerms, idempotencyKey | 201 hold + order; 30 Booking rows, Payment CREATED | `app/api/passes/route.ts` |
 | POST `/api/bookings/[code]/pay` | none | 40/h per IP | — | hold + reusable or new order (prefill without phone) | `app/api/bookings/[code]/pay/route.ts` |
 | POST `/api/bookings/[code]/cancel` | `bba_vp` for that phone; fresh OTP if refund | `cancelPerIpHour`/h per IP; 3/24 h per phone | — | `{status, refunded, refundError?}`; cancel + refund + message | `app/api/bookings/[code]/cancel/route.ts` |
 | POST `/api/payments/verify` | checkout HMAC | — | orderId, paymentId, signature | `{bookingCode, outcome}` | `app/api/payments/verify/route.ts` |
@@ -975,7 +987,7 @@ All handlers are in `app/api/**/route.ts`, wrapped by `lib/errors.ts › handle(
 | GET `/api/admin/availability` | STAFF | — | courtId, date | courtId, date, dayType, admin grid (started slots allowed) | `app/api/admin/availability/route.ts` |
 | POST `/api/admin/walk-in` | STAFF | — | walkInSchema | CONFIRMED booking (+ Payment) | `app/api/admin/walk-in/route.ts` |
 | GET `/api/admin/bookings/[id]` | STAFF | — | — | booking details | `app/api/admin/bookings/[id]/route.ts` |
-| POST `/api/admin/bookings/[id]` | STAFF; refunds OWNER | resend 3/h per booking | `action`: balance_paid, complete, no_show, resend, cancel (refundMode FULL/PARTIAL/NONE, amount, reason), refund (amount), mark_refunded_manually (owner) | per action | same |
+| POST `/api/admin/bookings/[id]` | STAFF; refunds OWNER | resend 3/h per booking | `action`: balance_paid, complete, no_show, resend, stop_pass (OWNER), cancel (refundMode FULL/PARTIAL/NONE, amount, reason), refund (amount), mark_refunded_manually (owner) | per action | same |
 | GET `/api/admin/bookings/export` | OWNER | — | same filters as the list | CSV with BOM, formula-safe; balance cells empty when nothing is owed | `app/api/admin/bookings/export/route.ts` |
 | POST/DELETE `/api/admin/blocks` | OWNER | — | court, date/time range, reason, note, `repeatWeekly` 0–26 extra weeks; DELETE by `id` or `group` | blocks (refused if overlapping a live booking); cache invalidated | `app/api/admin/blocks/route.ts` |
 | PATCH `/api/admin/courts` | OWNER | — | id, name?, isActive?, hours[]? | court + hours | `app/api/admin/courts/route.ts` |
@@ -1170,6 +1182,9 @@ Warnings only: `ADMIN_2FA_REQUIRED=false`; `SENTRY_DSN` not set.
 | `maxBookingsPerPhonePerDay` | 4 | 1–50 | New bookings per number per 24 h |
 | `noShowBlockThreshold` | 3 | 0–20 | Auto-block after N no-shows since the last unblock (0 = off) |
 | `autoCompleteHours` | 6 | 0–72 | Confirmed bookings become COMPLETED this many hours after they end (0 = off) |
+| `passDayPrice` | 9000 | 100–1,000,000 | Monthly pass, daily hours before 6 PM (₹) |
+| `passNightPrice` | 13000 | 100–1,000,000 | Monthly pass, daily hours from 6 PM (₹) |
+| `passAdvance` | 2000 | 100–pass price | Part of the pass paid online; the rest is paid at the venue on day 1 (₹) |
 | `otpDailyCapNew`, `otpDailyCapReturning` | 200, 300 | 10–100000 | Daily code caps |
 | `otpCapBoost`, `otpCapBoostDate` | 0, null | — | Set only by "Raise today's limits" |
 | `otpSendPerIpHour`, `otpVerifyPerIpHour` | 30, 60 | 1–10000 | Per-network OTP limits |
@@ -1266,10 +1281,10 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 | Suite | File(s) | Tests |
 |---|---|---|
 | Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `pass-times.test.ts` 4, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 13, `local-host.test.ts` 12 | 84 |
-| Integration | `booking.test.ts` | 26 |
+| Integration | `booking.test.ts` 26, `pass.test.ts` 21 | 47 |
 | Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 13, `hardening-p3.test.ts` 5 | 88 |
-| Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **209** (198 pass + 11 skipped on PGlite; 209/209 on real Postgres) |
+| Concurrency | `races.test.ts` 11, `deploy-migrate.test.ts` 1 | 12 |
+| **Vitest total** | | **231** (219 pass + 12 skipped on PGlite; all run on real Postgres in CI) |
 | E2E | `booking.spec.ts` 9, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 21 desktop, 20 mobile |
 | HTTP security | `http.spec.ts` | 21 (desktop only) |
 | **Playwright total** | 42 tests × 2 projects | **62 pass, 22 skipped** (desktop-only on mobile) |

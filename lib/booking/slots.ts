@@ -107,6 +107,17 @@ export function pickConsecutive(slots: readonly Slot[], times: readonly string[]
 }
 
 export const PASS_DAYS = 30;
+/** Pass hours starting at or after 6 PM cost the night price. */
+export const PASS_NIGHT_FROM = 18 * 60;
+export type PassPrices = { passDayPrice: number; passNightPrice: number; passAdvance: number };
+
+/** Price of a pass at a daily time: the advance is paid online, the balance at the counter on day 1. */
+export function passPrice(s: PassPrices, time: string) {
+  const total = timeToMinutes(time) >= PASS_NIGHT_FROM ? s.passNightPrice : s.passDayPrice;
+  const advance = Math.min(total, s.passAdvance);
+  return { total, advance, balance: total - advance };
+}
+
 /** `started`: not free only because today's hour has already begun (starting tomorrow may work). */
 export type PassTime = { time: string; label: string; endLabel: string; free: boolean; started: boolean };
 

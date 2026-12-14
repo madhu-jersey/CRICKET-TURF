@@ -54,6 +54,9 @@ export function policySummary(p: PolicySettings): string {
   );
 }
 
+/** The monthly pass has its own rule, whatever the slot settings say. */
+export const PASS_POLICY = "Once paid, the monthly pass can't be cancelled online and the money is not refunded.";
+
 /** Refund line for the WhatsApp cancellation message. */
 export function cancelledRefundText(p: PolicySettings, refunded: number, formatted: string): string {
   if (refunded > 0) return formatted;

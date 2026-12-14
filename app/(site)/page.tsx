@@ -20,12 +20,14 @@ export const dynamic = "force-dynamic";
 async function pricingTable() {
   const db = await getDb();
   const courts = await listCourts(db, { activeOnly: true });
-  const rules = await db.select().from(schema.pricingRules).orderBy(asc(schema.pricingRules.startTime));
+  const [rules, hours] = await Promise.all([db.select().from(schema.pricingRules).orderBy(asc(schema.pricingRules.startTime)), db.select().from(schema.operatingHours)]);
   const out: { sport: SportKey; rows: { hours: string; night: boolean; weekday?: number; weekend?: number }[] }[] = [];
   for (const sport of ["CRICKET", "PICKLEBALL"] as SportKey[]) {
     const court = courts.find((c) => c.sport === sport);
     if (!court) continue;
     const r = rules.filter((x) => x.courtId === court.id);
+    // A price band may run past closing time (until 24:00): show it only until the court closes.
+    const closes = Math.max(0, ...hours.filter((h) => h.courtId === court.id && !h.isClosed).map((h) => timeToMinutes(h.closeTime))) || 1440;
     const bands = [...new Set(r.filter((x) => x.dayType === "WEEKDAY").map((x) => `${x.startTime}-${x.endTime}`))];
     out.push({
       sport,
@@ -34,7 +36,7 @@ async function pricingTable() {
         const wkEnd = r.find((x) => x.dayType === "WEEKEND" && timeToMinutes(x.startTime) <= timeToMinutes(s) && timeToMinutes(s) < timeToMinutes(x.endTime));
         return {
           night: timeToMinutes(s) >= 18 * 60,
-          hours: `${formatMinutes(timeToMinutes(s))} – ${formatMinutes(timeToMinutes(e) % 1440 || 1440).replace("12:00 AM", "Midnight")}`.replace(/:00/g, ""),
+          hours: `${formatMinutes(timeToMinutes(s))} – ${formatMinutes(Math.min(timeToMinutes(e), closes))}`.replace(/:00/g, ""),
           weekday: r.find((x) => x.dayType === "WEEKDAY" && x.startTime === s)?.pricePerSlot,
           weekend: wkEnd?.pricePerSlot,
         };
@@ -162,7 +164,7 @@ export default async function HomePage() {
         <Link href="/pass" className="tap group mt-4 flex items-center gap-4 rounded-2xl bg-surface-high p-[18px] transition hover:bg-mist md:mt-6 md:px-7">
           <span className="min-w-0 flex-1">
             <span className="block text-[17px] font-semibold">{t("Monthly pass")}</span>
-            <span className="block text-[15px] text-muted">{t("Play regularly? Get a pickleball monthly pass")}</span>
+            <span className="block text-[15px] text-muted">{t("One pickleball hour, every day. From {amount}", { amount: inr(Math.min(settings.passDayPrice, settings.passNightPrice)) })}</span>
           </span>
           <ArrowRightIcon className="size-6 shrink-0 text-brand" />
         </Link>

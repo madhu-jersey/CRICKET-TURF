@@ -10,12 +10,13 @@ import { balanceApplies } from "@/lib/booking/balance";
 import { inr } from "@/lib/utils";
 
 type Detail = {
-  booking: { id: string; bookingCode: string; startAt: string; endAt: string; status: string; totalAmount: number; discountAmount: number; advanceAmount: number; balanceAmount: number; balancePaidAt: string | null; refundAmount: number; refundPendingAmount: number; source: string; cancelReason: string | null; notes: string | null; createdAt: string };
+  booking: { id: string; bookingCode: string; startAt: string; endAt: string; status: string; totalAmount: number; discountAmount: number; advanceAmount: number; balanceAmount: number; balancePaidAt: string | null; refundAmount: number; refundPendingAmount: number; source: string; cancelReason: string | null; notes: string | null; createdAt: string; passDay: number | null };
   customer: { name: string; phone: string; whatsappOptIn: boolean };
   courtName: string;
   sport: string;
   paid: number;
   payments: { id: string; provider: string; kind: string; amount: number; status: string; refundAmount: number; providerPaymentId: string | null; paidAt: string | null }[];
+  pass: { leadId: string; leadCode: string; dates: string; balance: number; balancePaid: boolean; daysLeft: number; daysToCancel: number } | null;
   messages: { id: string; template: string; status: string; createdAt: string }[];
 };
 
@@ -31,6 +32,7 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
   const [busy, setBusy] = useState<string | null>(null);
   const [mode, setMode] = useState("CASH");
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [stopOpen, setStopOpen] = useState(false);
   const [refundMode, setRefundMode] = useState<"FULL" | "PARTIAL" | "NONE">(role === "OWNER" ? "FULL" : "NONE");
   const [refundAmt, setRefundAmt] = useState("");
   const [reason, setReason] = useState("");
@@ -49,6 +51,7 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
     setD(null);
     setMsg(null);
     setCancelOpen(false);
+    setStopOpen(false);
     void load();
   }, [load]);
 
@@ -69,6 +72,7 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
       const r = await adminApi<{ refunded?: number; refundError?: string }>(`/api/admin/bookings/${id}`, { method: "POST", json: { action, ...extra } });
       setMsg(r.refundError ? `Cancelled, but the refund failed (${r.refundError}). It will be retried automatically every 15 minutes.` : r.refunded ? `${done}. Refunded ${inr(r.refunded)}.` : done);
       setCancelOpen(false);
+      setStopOpen(false);
       await load();
       router.refresh();
     } catch (e) {
@@ -100,6 +104,14 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
               <StatusBadge status={b.status} />
               <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-bold">{b.source.replace("_", "-")}</span>
             </div>
+            {d.pass && (
+              <div className="mt-4 rounded-xl bg-surface-high p-4 text-sm" data-testid="drawer-pass">
+                <p className="font-bold">Monthly pass, day {b.passDay} of 30</p>
+                <p>{d.pass.dates}</p>
+                <p>{d.pass.daysLeft} {d.pass.daysLeft === 1 ? "day" : "days"} left to play</p>
+                {b.passDay !== 1 && <p>Pass code <span className="font-mono">{d.pass.leadCode}</span>. {d.pass.balancePaid ? "The balance is paid." : <strong>Balance {inr(d.pass.balance)} not paid yet. Search the pass code in Bookings to record it.</strong>}</p>}
+              </div>
+            )}
             <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
               <div className="col-span-2"><dt className="text-zinc-500">When</dt><dd className="font-semibold">{fmt.format(new Date(b.startAt))} – {fmtT.format(new Date(b.endAt))}</dd></div>
               <div><dt className="text-zinc-500">Court</dt><dd className="font-semibold">{d.courtName}</dd></div>
@@ -136,11 +148,24 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
                   {b.status !== "NO_SHOW" && <Button variant="light" size="sm" className="min-h-11 md:min-h-0" loading={busy === "no_show"} onClick={() => act("no_show", {}, "Marked no-show")}>Mark no-show</Button>}
                 </div>
               )}
-              {b.status === "CONFIRMED" && d.customer.whatsappOptIn && (
+              {b.status === "CONFIRMED" && d.customer.whatsappOptIn && (b.passDay ?? 1) === 1 && (
                 <Button variant="light" size="sm" className="min-h-11 md:min-h-0" loading={busy === "resend"} onClick={() => act("resend", {}, "Confirmation queued on WhatsApp")}>Resend WhatsApp confirmation</Button>
               )}
               {["CONFIRMED", "PENDING_PAYMENT"].includes(b.status) && !cancelOpen && (
-                <Button variant="danger" size="sm" className="min-h-11 md:min-h-0" onClick={() => setCancelOpen(true)}>Cancel booking…</Button>
+                <Button variant="danger" size="sm" className="min-h-11 md:min-h-0" onClick={() => setCancelOpen(true)}>{b.passDay === 1 ? "Cancel whole pass…" : b.passDay ? "Cancel this day…" : "Cancel booking…"}</Button>
+              )}
+              {role === "OWNER" && d.pass && d.pass.daysToCancel > 0 && b.status !== "PENDING_PAYMENT" && !cancelOpen && !(b.passDay === 1 && b.status === "CONFIRMED") && (
+                stopOpen ? (
+                  <div className="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm">
+                    <p>This frees the {d.pass.daysToCancel} days that haven&apos;t started. No money is returned and the customer gets no message, so please call them.</p>
+                    <div className="flex gap-2">
+                      <Button type="button" variant="danger" size="sm" className="min-h-11 md:min-h-0" loading={busy === "stop_pass"} onClick={() => act("stop_pass", {}, "Pass stopped")}>Stop the pass</Button>
+                      <Button type="button" variant="light" size="sm" className="min-h-11 md:min-h-0" onClick={() => setStopOpen(false)}>Back</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button variant="danger" size="sm" className="min-h-11 md:min-h-0" onClick={() => setStopOpen(true)}>Stop the rest of the pass…</Button>
+                )
               )}
               {cancelOpen && (
                 <form
