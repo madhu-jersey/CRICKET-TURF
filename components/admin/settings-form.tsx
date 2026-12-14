@@ -87,6 +87,14 @@ export function SettingsForm({
       </fieldset>
 
       <fieldset className="grid grid-cols-2 gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+        <legend className="px-1 text-sm font-bold uppercase tracking-wider text-zinc-500">Monthly pickleball pass</legend>
+        <Num f={f} id="passDayPrice" label="Day price, 30 days (₹)" min={100} max={1000000} hint="Daily hours before 6 PM" />
+        <Num f={f} id="passNightPrice" label="Night price, 30 days (₹)" min={100} max={1000000} hint="Daily hours from 6 PM" />
+        <Num f={f} id="passAdvance" label="Paid online to book (₹)" min={100} max={1000000} hint="The rest is paid at the venue on day 1." />
+        <p className="col-span-2 text-xs text-zinc-500">New prices are used for new passes only. Passes already booked keep their price.</p>
+      </fieldset>
+
+      <fieldset className="grid grid-cols-2 gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
         <legend className="px-1 text-sm font-bold uppercase tracking-wider text-zinc-500">Cancellation &amp; refunds</legend>
         <Num f={f} id="cancelCutoffHours" label="Online cancelling closes (hours before start)" min={0} max={168} hint="0 = customers can cancel online until the slot starts." />
         <Num f={f} id="refundCutoffHours" label="Refund cutoff (hours before start)" min={0} max={168} />

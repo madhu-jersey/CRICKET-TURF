@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { bookThroughReview, istDate, pickSlot, verifyPhone } from "./helpers";
+import { bookThroughReview, istDate, pickSlot, testPhone, verifyPhone } from "./helpers";
 
 test("happy path: home → 3-step booking with new-customer offer → OTP → pay → confirmation", async ({ page }, info) => {
   await page.goto("/");
@@ -120,16 +120,41 @@ test("language switch shows Telugu and stays after a reload", async ({ page }) =
   await expect(page.getByRole("heading", { name: "What do you want to play?" })).toBeVisible();
 });
 
-test("monthly pass: picking a daily time builds the WhatsApp request", async ({ page }) => {
+test("monthly pass: pick a daily time, pay the advance, see the pass and no cancel button", async ({ page }, info) => {
+  await page.goto("/");
+  await expect(page.getByRole("rowheader", { name: /6 PM – 11 PM/ }).first()).toBeVisible(); // closing time, not midnight
   await page.goto("/pass");
   await page.waitForLoadState("networkidle");
-  const free = page.locator("button[data-pass-time]:enabled").first();
-  await free.click();
-  await expect(free).toHaveAttribute("aria-pressed", "true");
-  const href = decodeURIComponent((await page.getByTestId("pass-request").getAttribute("href"))!);
-  expect(href).toMatch(/^https:\/\/wa\.me\/\d+\?text=/);
-  expect(href).toContain("pickleball monthly pass");
-  expect(href).toMatch(/Daily time: \d+:\d\d (AM|PM)/);
+  // Night hour on desktop, day hour on mobile, so both projects can run against the same database.
+  const night = info.project.name !== "mobile";
+  await page.locator('section[aria-labelledby="pass-start"] button').nth(1).click(); // from tomorrow
+  const times = page.locator("button[data-pass-time]:enabled");
+  const open = await times.evaluateAll((els) => els.map((e) => e.getAttribute("data-pass-time")!));
+  const time = open.filter((x) => (x >= "18:00") === night && x !== "22:00").at(-1)!;
+  const chip = page.locator(`button[data-pass-time="${time}"]`);
+  await expect(chip).toContainText(night ? "₹13,000" : "₹9,000");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("pass-price")).toContainText("₹2,000");
+  await expect(page.getByTestId("pass-policy")).toContainText("not refunded");
+  await page.getByTestId("pass-book").click(); // says what is missing instead of failing
+  await expect(page.getByText("Write your name to continue.")).toBeVisible();
+  await page.getByLabel("Your name").fill("Pass Player");
+  await verifyPhone(page, testPhone(info));
+  await page.getByTestId("terms").check();
+  await page.getByTestId("pass-book").click();
+  await expect(page.getByTestId("hold-timer")).toBeVisible();
+  await page.getByTestId("pay-button").click();
+  await page.getByTestId("mock-success").click();
+  await expect(page.getByRole("heading", { name: "Pass booked!" })).toBeVisible();
+  await expect(page.getByTestId("booking-status")).toHaveText("Confirmed");
+  await expect(page.getByTestId("pass-days-left")).toHaveText("30 days left");
+  await expect(page.getByTestId("booking-dates")).toContainText("every day");
+  await expect(page.getByRole("button", { name: /cancel/i })).toHaveCount(0);
+  await page.goto("/my-bookings");
+  await expect(page.getByText("Pickleball monthly pass")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "See your pass" })).toBeVisible();
+
 });
 
 test("my bookings lists the new booking with its balance", async ({ page }, info) => {

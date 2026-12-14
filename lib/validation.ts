@@ -61,6 +61,8 @@ export const createBookingSchema = z.object({
   idempotencyKey: z.string().min(8).max(100),
 });
 
+export const createPassSchema = createBookingSchema.pick({ name: true, whatsappOptIn: true, acceptTerms: true, idempotencyKey: true }).extend({ start: dateKeySchema, time: timeSchema });
+
 export const paymentVerifySchema = z.object({
   orderId: z.string().min(1).max(100),
   paymentId: z.string().min(1).max(100),

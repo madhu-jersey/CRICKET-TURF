@@ -2,6 +2,9 @@
 export const SETTINGS_FIELDS = [
   "advanceType",
   "advanceValue",
+  "passDayPrice",
+  "passNightPrice",
+  "passAdvance",
   "holdMinutes",
   "maxDaysAhead",
   "newCustomerDiscountPercent",

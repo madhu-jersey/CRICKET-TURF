@@ -16,8 +16,9 @@ import { getDb, pgErrorCode, PG_EXCLUSION_VIOLATION, PG_UNIQUE_VIOLATION, schema
 import { siteConfig } from "@/config/site";
 import { AppError, SLOT_TAKEN_MESSAGE } from "@/lib/errors";
 import { priceBreakdown, formatINR } from "@/lib/pricing";
-import { pickConsecutive, type Slot } from "@/lib/booking/slots";
-import { canCancelOnline, cancelledRefundText, hoursText, policySummary, refundFor } from "@/lib/policy";
+import { passPrice, pickConsecutive, type Slot } from "@/lib/booking/slots";
+import { passCourts, passDates } from "@/lib/booking/pass";
+import { canCancelOnline, cancelledRefundText, hoursText, PASS_POLICY, policySummary, refundFor } from "@/lib/policy";
 import { getBookingByCode, getBookingById, getSettings, loadAvailability, netPaid } from "@/lib/booking/data";
 import { getPaymentProvider, ProviderOutcomeUnknown, type CreatedOrder, type ProviderRefund } from "@/lib/providers/payment";
 import { enqueueMessage, dispatchInBackground, dispatchMessage } from "@/lib/messaging";
@@ -27,7 +28,7 @@ import { audit } from "@/lib/audit";
 import { alertOwner } from "@/lib/alerts";
 import { getCounterStore } from "@/lib/counter";
 import { randomCode, randomToken } from "@/lib/security";
-import { formatDate, formatTimeRange, formatTime, istDateKey } from "@/lib/time";
+import { addDays, formatDate, formatTimeRange, formatTime, istDateKey } from "@/lib/time";
 import { env } from "@/lib/env";
 import type { Booking, BookingSource, Payment, SettingsRow } from "@/db/schema";
 
@@ -50,7 +51,8 @@ async function enforceBookingLimits(tx: Tx, customer: { id: string; isBlocked: b
   const mine = await tx
     .select({ status: schema.bookings.status, endAt: schema.bookings.endAt, holdExpiresAt: schema.bookings.holdExpiresAt, createdAt: schema.bookings.createdAt })
     .from(schema.bookings)
-    .where(eq(schema.bookings.customerId, customer.id));
+    // A monthly pass counts as one booking (its first day), not as 30.
+    .where(and(eq(schema.bookings.customerId, customer.id), notExtraPassDay));
   const active = mine.filter(
     (b) => (b.status === "CONFIRMED" && b.endAt > now) || (b.status === "PENDING_PAYMENT" && !!b.holdExpiresAt && b.holdExpiresAt > now),
   ).length;
@@ -66,6 +68,9 @@ async function enforceBookingLimits(tx: Tx, customer: { id: string; isBlocked: b
     throw new AppError("RATE_LIMITED", "You've made too many bookings today. Please try again tomorrow or call the venue.");
   }
 }
+
+/** Leaves out days 2–30 of a monthly pass, so a pass is counted, listed and reminded once. */
+export const notExtraPassDay = or(isNull(schema.bookings.passDay), eq(schema.bookings.passDay, 1))!;
 
 function isConstraint(err: unknown, code: string) {
   return pgErrorCode(err) === code;
@@ -101,8 +106,17 @@ async function lockCourtDay(tx: Tx, courtId: string, dateKey: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`slot:${courtId}:${dateKey}`}))`);
 }
 
-/** Flip stale (time-expired) holds overlapping [start, end) on a court to EXPIRED. */
-async function expireStaleOverlapping(tx: Tx, courtId: string, start: Date, end: Date, now: Date) {
+/** lockCourtDay for every day of a pass, in date order (the order createBlocks uses) so they can't deadlock. */
+async function lockCourtDays(tx: Tx, courtId: string, dateKeys: string[]) {
+  for (const key of [...new Set(dateKeys)].sort()) await lockCourtDay(tx, courtId, key);
+}
+
+type Range = { startAt: Date; endAt: Date };
+const bookingOverlaps = (ranges: Range[]) => or(...ranges.map((r) => and(lt(schema.bookings.startAt, r.endAt), gt(schema.bookings.endAt, r.startAt))));
+const blockOverlaps = (ranges: Range[]) => or(...ranges.map((r) => and(lt(schema.blockedSlots.startAt, r.endAt), gt(schema.blockedSlots.endAt, r.startAt))));
+
+/** Flip stale (time-expired) holds overlapping any of the ranges on a court to EXPIRED. */
+async function expireStaleOverlapping(tx: Tx, courtId: string, ranges: Range[], now: Date) {
   await tx
     .update(schema.bookings)
     .set({ status: "EXPIRED", updatedAt: now })
@@ -111,8 +125,7 @@ async function expireStaleOverlapping(tx: Tx, courtId: string, start: Date, end:
         eq(schema.bookings.courtId, courtId),
         eq(schema.bookings.status, "PENDING_PAYMENT"),
         lte(schema.bookings.holdExpiresAt, now),
-        lt(schema.bookings.startAt, end),
-        gt(schema.bookings.endAt, start),
+        bookingOverlaps(ranges),
       ),
     );
 }
@@ -122,11 +135,11 @@ async function expireStaleOverlapping(tx: Tx, courtId: string, start: Date, end:
  * before the transaction, so a block created in between would otherwise be missed (blocks are not
  * part of the exclusion constraint). createBlocks() takes the same lock, so the two serialise. [SEC-47]
  */
-async function assertNotBlocked(tx: Tx, courtId: string, start: Date, end: Date) {
+async function assertNotBlocked(tx: Tx, courtId: string, ranges: Range[]) {
   const [hit] = await tx
     .select({ id: schema.blockedSlots.id })
     .from(schema.blockedSlots)
-    .where(and(eq(schema.blockedSlots.courtId, courtId), lt(schema.blockedSlots.startAt, end), gt(schema.blockedSlots.endAt, start)))
+    .where(and(eq(schema.blockedSlots.courtId, courtId), blockOverlaps(ranges)))
     .limit(1);
   if (hit) throw new AppError("SLOT_TAKEN", SLOT_TAKEN_MESSAGE);
 }
@@ -222,8 +235,8 @@ export async function createOnlineHold(
       const customer = await upsertCustomer(tx, input.phone, input.name, input.whatsappOptIn, now);
       await enforceBookingLimits(tx, customer, settings, now);
       await lockCourtDay(tx, input.courtId, input.date);
-      await assertNotBlocked(tx, input.courtId, startAt, endAt);
-      await expireStaleOverlapping(tx, input.courtId, startAt, endAt, now);
+      await assertNotBlocked(tx, input.courtId, [{ startAt, endAt }]);
+      await expireStaleOverlapping(tx, input.courtId, [{ startAt, endAt }], now);
       // First-booking offer, decided inside the transaction while the customer row is locked,
       // so two parallel holds from the same new number can't both get it.
       // Both the number and the device must be new. The advisory lock serialises parallel holds
@@ -275,12 +288,93 @@ export async function createOnlineHold(
   return holdResponseFor(booking.bookingCode, input.phone, now);
 }
 
+/**
+ * Holds a monthly pass: the same hour on one pickleball court for 30 days, as 30 bookings inserted in
+ * one statement, so either every day is held or none. Day 1 carries the price.
+ * A customer's older unpaid pass hold is released first: changing the time must not keep two hours busy.
+ */
+export async function createPassHold(
+  input: { start: string; time: string; name: string; whatsappOptIn: boolean; idempotencyKey: string; phone: string },
+  now = new Date(),
+): Promise<HoldResponse> {
+  const db = await getDb();
+  const [dupe] = await db.select().from(schema.bookings).where(eq(schema.bookings.idempotencyKey, input.idempotencyKey));
+  if (dupe) return holdResponseFor(dupe.bookingCode, input.phone, now);
+
+  const today = istDateKey(now);
+  if (input.start !== today && input.start !== addDays(today, 1)) throw new AppError("VALIDATION", "A pass can start today or tomorrow. Please choose again.");
+  const settings = await getSettings(db);
+  const price = passPrice(settings, input.time);
+  const holdExpiresAt = new Date(now.getTime() + settings.holdMinutes * 60_000);
+
+  // Try each court that has the hour free on all days; a court lost to a faster customer is skipped.
+  for (const court of await passCourts(input.start, input.time, now)) {
+    const passId = crypto.randomUUID();
+    let result: { lead: Booking; released: Pick<Booking, "courtId" | "startAt">[] };
+    try {
+      result = await transactionWithRetry(db, async (tx) => {
+        const customer = await upsertCustomer(tx, input.phone, input.name, input.whatsappOptIn, now);
+        const released = await tx
+          .update(schema.bookings)
+          .set({ status: "EXPIRED", updatedAt: now })
+          .where(and(eq(schema.bookings.customerId, customer.id), isNotNull(schema.bookings.passId), eq(schema.bookings.status, "PENDING_PAYMENT")))
+          .returning({ courtId: schema.bookings.courtId, startAt: schema.bookings.startAt });
+        await enforceBookingLimits(tx, customer, settings, now);
+        await lockCourtDays(tx, court.courtId, court.days.map((d) => istDateKey(d.startAt)));
+        await assertNotBlocked(tx, court.courtId, court.days);
+        await expireStaleOverlapping(tx, court.courtId, court.days, now);
+        const rows = await tx
+          .insert(schema.bookings)
+          .values(
+            court.days.map((d, i) => ({
+              bookingCode: newBookingCode(),
+              customerId: customer.id,
+              courtId: court.courtId,
+              startAt: d.startAt,
+              endAt: d.endAt,
+              status: "PENDING_PAYMENT" as const,
+              totalAmount: i ? 0 : price.total,
+              advanceAmount: i ? 0 : price.advance,
+              balanceAmount: i ? 0 : price.balance,
+              source: "ONLINE" as const,
+              holdExpiresAt,
+              idempotencyKey: i ? null : input.idempotencyKey,
+              passId,
+              passDay: i + 1,
+              createdAt: now,
+              updatedAt: now,
+            })),
+          )
+          .returning();
+        return { lead: rows.find((r) => r.passDay === 1)!, released };
+      });
+    } catch (e) {
+      if (isConstraint(e, PG_EXCLUSION_VIOLATION) || (e instanceof AppError && e.code === "SLOT_TAKEN")) continue;
+      if (isConstraint(e, PG_UNIQUE_VIOLATION)) {
+        const [again] = await db.select().from(schema.bookings).where(eq(schema.bookings.idempotencyKey, input.idempotencyKey));
+        if (again) return holdResponseFor(again.bookingCode, input.phone, now);
+        throw new AppError("INTERNAL", "Please try again.");
+      }
+      throw e;
+    }
+    await invalidateMany([...result.released, ...court.days.map((d) => ({ courtId: court.courtId, startAt: d.startAt }))]);
+    return holdResponseFor(result.lead.bookingCode, input.phone, now);
+  }
+  throw new AppError("SLOT_TAKEN", "That daily time is no longer free for 30 days. Please choose another time.");
+}
+
+async function invalidateMany(rows: Pick<Booking, "courtId" | "startAt">[]) {
+  await Promise.all(rows.map((r) => invalidateAvailability(r.courtId, r.startAt)));
+}
+
 /** Returns the hold plus a usable payment order (reusing an open order or creating a new one). */
 export async function holdResponseFor(code: string, phone: string | null, now = new Date()): Promise<HoldResponse> {
   const d = await getBookingByCode(code);
   if (!d) throw new AppError("NOT_FOUND", "Booking not found.");
   if (phone && d.customer.phone !== phone) throw new AppError("FORBIDDEN", "This booking belongs to a different phone number.");
   const b = d.booking;
+  // Only day 1 of a pass can be paid for.
+  if (b.passDay && b.passDay > 1) throw new AppError("NOT_FOUND", "Booking not found.");
   const base = {
     bookingCode: b.bookingCode,
     status: b.status,
@@ -340,11 +434,16 @@ export async function confirmPayment(
     if (!payment) throw new AppError("NOT_FOUND", "Unknown payment order.");
     const [booking] = await tx.select().from(schema.bookings).where(eq(schema.bookings.id, payment.bookingId)).for("update");
     if (payment.status === "PAID" || payment.status === "REFUNDED") {
-      return { booking, payment, outcome: "ALREADY_PROCESSED" as ConfirmOutcome };
+      return { booking, days: [booking], payment, outcome: "ALREADY_PROCESSED" as ConfirmOutcome };
     }
+    // A pass is confirmed (or given up) as a whole: lock all its days.
+    const days = booking.passId
+      ? await tx.select().from(schema.bookings).where(eq(schema.bookings.passId, booking.passId)).orderBy(schema.bookings.passDay).for("update")
+      : [booking];
+    const ids = days.map((d) => d.id);
     if (input.amountPaise !== undefined && input.amountPaise !== payment.amount * 100) {
       await audit(tx, { actor: "system", action: "payment.amount_mismatch", entity: "Payment", entityId: payment.id, after: { expected: payment.amount * 100, got: input.amountPaise } });
-      return { booking, payment, outcome: "AMOUNT_MISMATCH" as ConfirmOutcome };
+      return { booking, days, payment, outcome: "AMOUNT_MISMATCH" as ConfirmOutcome };
     }
     const [paid] = await tx
       .update(schema.payments)
@@ -353,23 +452,22 @@ export async function confirmPayment(
       .returning();
 
     let outcome: ConfirmOutcome;
-    if (booking.status === "PENDING_PAYMENT") {
-      await tx.update(schema.bookings).set({ status: "CONFIRMED", holdExpiresAt: null, updatedAt: now }).where(eq(schema.bookings.id, booking.id));
+    // Once a pass hold has run out, someone else may already have one of its days while day 1 still says
+    // PENDING_PAYMENT. Every day is then checked again, as for an expired booking.
+    const heldInFull = !booking.passId || (days.every((d) => d.status === "PENDING_PAYMENT") && !!booking.holdExpiresAt && booking.holdExpiresAt > now);
+    if (booking.status === "PENDING_PAYMENT" && heldInFull) {
+      await tx.update(schema.bookings).set({ status: "CONFIRMED", holdExpiresAt: null, updatedAt: now }).where(inArray(schema.bookings.id, ids));
       outcome = "CONFIRMED";
-    } else if (booking.status === "EXPIRED") {
+    } else if (booking.status === "EXPIRED" || booking.status === "PENDING_PAYMENT") {
       // Paid after the hold expired: confirm only if the slot is still free (savepoint so the
       // exclusion violation doesn't abort the outer transaction).
       try {
         await tx.transaction(async (sp) => {
-          await lockCourtDay(sp, booking.courtId, istDateKey(booking.startAt));
-          await expireStaleOverlapping(sp, booking.courtId, booking.startAt, booking.endAt, now);
+          await lockCourtDays(sp, booking.courtId, days.map((d) => istDateKey(d.startAt)));
+          await expireStaleOverlapping(sp, booking.courtId, days, now);
           if (booking.startAt.getTime() <= now.getTime()) throw new AppError("NOT_ALLOWED", "Slot already started");
-          const blocked = await sp
-            .select({ id: schema.blockedSlots.id })
-            .from(schema.blockedSlots)
-            .where(and(eq(schema.blockedSlots.courtId, booking.courtId), lt(schema.blockedSlots.startAt, booking.endAt), gt(schema.blockedSlots.endAt, booking.startAt)));
-          if (blocked.length) throw new AppError("NOT_ALLOWED", "Slot blocked");
-          await sp.update(schema.bookings).set({ status: "CONFIRMED", holdExpiresAt: null, updatedAt: now }).where(eq(schema.bookings.id, booking.id));
+          await assertNotBlocked(sp, booking.courtId, days);
+          await sp.update(schema.bookings).set({ status: "CONFIRMED", holdExpiresAt: null, updatedAt: now }).where(inArray(schema.bookings.id, ids));
         });
         outcome = "CONFIRMED_LATE";
       } catch (e) {
@@ -377,7 +475,7 @@ export async function confirmPayment(
         await tx
           .update(schema.bookings)
           .set({ status: "CANCELLED", cancelledAt: now, cancelReason: "Payment received after the hold expired and the slot was taken — auto refund", updatedAt: now })
-          .where(eq(schema.bookings.id, booking.id));
+          .where(inArray(schema.bookings.id, ids));
         outcome = "REFUND_SLOT_TAKEN";
       }
     } else if (booking.status === "CONFIRMED" || booking.status === "COMPLETED") {
@@ -388,7 +486,7 @@ export async function confirmPayment(
       outcome = "REFUND_NOT_BOOKABLE";
     }
     await audit(tx, { actor: `system:${input.via}`, action: `payment.${outcome.toLowerCase()}`, entity: "Booking", entityId: booking.id, after: { orderId: input.orderId, paymentId: input.paymentId } });
-    return { booking, payment: paid, outcome };
+    return { booking, days, payment: paid, outcome };
   });
 
   const code = result.booking.bookingCode;
@@ -400,7 +498,7 @@ export async function confirmPayment(
       now,
     );
   }
-  if (result.outcome !== "ALREADY_PROCESSED" && result.outcome !== "CONFIRMED") await invalidateAvailability(result.booking.courtId, result.booking.startAt);
+  if (result.outcome !== "ALREADY_PROCESSED" && result.outcome !== "CONFIRMED") await invalidateMany(result.days);
   if (result.outcome === "CONFIRMED" || result.outcome === "CONFIRMED_LATE") {
     notifyConfirmed(result.booking.id);
   } else if (result.outcome === "REFUND_SLOT_TAKEN" || result.outcome === "REFUND_NOT_BOOKABLE") {
@@ -837,9 +935,9 @@ export async function previewCustomerRefund(code: string, now = new Date()) {
   const paid = netPaid(d.payments);
   return {
     paid,
-    refund: refundFor(s, { startAt: d.booking.startAt, now, paidAmount: paid }),
-    canCancel: canCancelOnline(s, d.booking.startAt, now),
-    policy: policySummary(s),
+    refund: d.booking.passId ? 0 : refundFor(s, { startAt: d.booking.startAt, now, paidAmount: paid }),
+    canCancel: !d.booking.passId && canCancelOnline(s, d.booking.startAt, now),
+    policy: d.booking.passId ? PASS_POLICY : policySummary(s),
   };
 }
 
@@ -849,10 +947,12 @@ export async function cancelBooking(
 ): Promise<{ status: Booking["status"]; refunded: number; refundError?: string }> {
   const db = await getDb();
   const settings = await getSettings(db);
-  const { booking, refundDue } = await db.transaction(async (tx) => {
+  const { booking, cancelled, refundDue } = await db.transaction(async (tx) => {
     const [b] = await tx.select().from(schema.bookings).where(eq(schema.bookings.id, input.bookingId)).for("update");
     if (!b) throw new AppError("NOT_FOUND", "Booking not found.");
     if (b.status !== "CONFIRMED" && b.status !== "PENDING_PAYMENT") throw new AppError("NOT_ALLOWED", `A ${b.status.toLowerCase().replace("_", " ")} booking can't be cancelled.`);
+    if (b.passId && input.by === "CUSTOMER") throw new AppError("NOT_ALLOWED", `${PASS_POLICY} Please call the venue.`);
+    if (b.passDay && b.passDay > 1 && b.status !== "CONFIRMED") throw new AppError("NOT_ALLOWED", "This pass isn't paid yet. Its days are released by themselves if the payment doesn't arrive.");
     if (input.by === "CUSTOMER" && !canCancelOnline(settings, b.startAt, now)) {
       throw new AppError(
         "NOT_ALLOWED",
@@ -883,15 +983,16 @@ export async function cancelBooking(
     if (input.by === "CUSTOMER" && due > 0 && !input.freshOtp) {
       throw new AppError("FRESH_OTP_REQUIRED", "For your safety, confirm with a new code sent to your phone before we refund.");
     }
-    const [updated] = await tx
+    // Cancelling day 1 of a pass (the day with the money) cancels the whole pass; another day frees only that day.
+    const updated = await tx
       .update(schema.bookings)
       .set({ status: "CANCELLED", cancelledAt: now, cancelReason: input.reason?.slice(0, 300) || (input.by === "CUSTOMER" ? "Cancelled by customer" : "Cancelled by venue"), holdExpiresAt: null, updatedAt: now })
-      .where(eq(schema.bookings.id, b.id))
+      .where(b.passId && b.passDay === 1 ? and(eq(schema.bookings.passId, b.passId), inArray(schema.bookings.status, ["CONFIRMED", "PENDING_PAYMENT"])) : eq(schema.bookings.id, b.id))
       .returning();
     await audit(tx, { actor: input.actor, action: "booking.cancel", entity: "Booking", entityId: b.id, before: { status: b.status }, after: { status: "CANCELLED", refundDue: due, mode: input.refund.mode } });
-    return { booking: updated, refundDue: due };
+    return { booking: updated.find((r) => r.id === b.id)!, cancelled: updated, refundDue: due };
   });
-  await invalidateAvailability(booking.courtId, booking.startAt);
+  await invalidateMany(cancelled);
 
   let refunded = 0;
   let refundError: string | undefined;
@@ -908,6 +1009,28 @@ export async function cancelBooking(
   }
   if (booking.advanceAmount > 0 || booking.source !== "ONLINE" || refunded > 0) notifyCancelled(booking.id, refunded);
   return { status: refunded > 0 ? "REFUNDED" : "CANCELLED", refunded, refundError };
+}
+
+/**
+ * Owner: stop a running pass. Frees every pass day that hasn't started yet; days already played and the
+ * money stay as they are (a pass is not refunded). Returns how many days were freed.
+ */
+export async function cancelRemainingPassDays(bookingId: string, actor: string, now = new Date()): Promise<number> {
+  const db = await getDb();
+  const freed = await db.transaction(async (tx) => {
+    const [b] = await tx.select({ passId: schema.bookings.passId }).from(schema.bookings).where(eq(schema.bookings.id, bookingId));
+    if (!b?.passId) throw new AppError("NOT_FOUND", "This booking is not part of a monthly pass.");
+    const rows = await tx
+      .update(schema.bookings)
+      .set({ status: "CANCELLED", cancelledAt: now, cancelReason: "Pass stopped by venue", updatedAt: now })
+      .where(and(eq(schema.bookings.passId, b.passId), eq(schema.bookings.status, "CONFIRMED"), gt(schema.bookings.startAt, now), gt(schema.bookings.passDay, 1)))
+      .returning({ courtId: schema.bookings.courtId, startAt: schema.bookings.startAt });
+    if (!rows.length) throw new AppError("NOT_ALLOWED", "This pass has no days left to cancel.");
+    await audit(tx, { actor, action: "pass.stop", entity: "Booking", entityId: bookingId, after: { passId: b.passId, days: rows.length } });
+    return rows;
+  });
+  await invalidateMany(freed);
+  return freed.length;
 }
 
 /** Admin refund for a booking that is already cancelled/expired but still holds money (e.g. a failed auto-refund). */
@@ -964,8 +1087,8 @@ export async function createAdminBooking(
     const booking = await transactionWithRetry(db, async (tx) => {
       const customer = await upsertCustomer(tx, input.phone, input.name, input.whatsappOptIn || undefined, now);
       await lockCourtDay(tx, input.courtId, input.date);
-      await assertNotBlocked(tx, input.courtId, startAt, endAt);
-      await expireStaleOverlapping(tx, input.courtId, startAt, endAt, now);
+      await assertNotBlocked(tx, input.courtId, [{ startAt, endAt }]);
+      await expireStaleOverlapping(tx, input.courtId, [{ startAt, endAt }], now);
       const [b] = await tx
         .insert(schema.bookings)
         .values({
@@ -1022,7 +1145,8 @@ export async function setBookingOutcome(bookingId: string, outcome: "COMPLETED" 
     if (b.startAt.getTime() > now.getTime()) throw new AppError("NOT_ALLOWED", "You can mark this after the slot starts.");
     await tx.update(schema.bookings).set({ status: outcome, updatedAt: now }).where(eq(schema.bookings.id, b.id));
     await audit(tx, { actor, action: `booking.${outcome.toLowerCase()}`, entity: "Booking", entityId: b.id, before: { status: b.status }, after: { status: outcome } });
-    if (outcome === "NO_SHOW") {
+    // A pass is paid for in advance, so a missed pass day never counts towards blocking the number.
+    if (outcome === "NO_SHOW" && !b.passId) {
       // Auto-block a number after N no-shows (Settings.noShowBlockThreshold, 0 = off). [SEC-12]
       const settings = await getSettings(tx);
       if (settings.noShowBlockThreshold > 0) {
@@ -1031,7 +1155,7 @@ export async function setBookingOutcome(bookingId: string, outcome: "COMPLETED" 
         const [{ n }] = await tx
           .select({ n: count() })
           .from(schema.bookings)
-          .where(and(eq(schema.bookings.customerId, b.customerId), eq(schema.bookings.status, "NO_SHOW"), cust?.resetAt ? gt(schema.bookings.startAt, cust.resetAt) : undefined));
+          .where(and(eq(schema.bookings.customerId, b.customerId), eq(schema.bookings.status, "NO_SHOW"), isNull(schema.bookings.passId), cust?.resetAt ? gt(schema.bookings.startAt, cust.resetAt) : undefined));
         if (n >= settings.noShowBlockThreshold) {
           const blocked = await tx
             .update(schema.customers)
@@ -1131,6 +1255,7 @@ export async function sendReminders(now = new Date()) {
       and(
         eq(schema.bookings.status, "CONFIRMED"),
         isNull(schema.bookings.reminderSentAt),
+        notExtraPassDay, // a pass gets one reminder, not 30
         gt(schema.bookings.startAt, now),
         lte(schema.bookings.startAt, new Date(now.getTime() + 2 * 3_600_000)),
       ),
@@ -1174,6 +1299,7 @@ export function notifyConfirmed(bookingId: string, opts: { resend?: boolean } = 
       const settings = await getSettings(db);
       const b = d.booking;
       const when = formatTimeRange(b.startAt, b.endAt);
+      const date = b.passId ? passDates(b.startAt) : formatDate(b.startAt);
       const suffix = opts.resend ? `:resend:${Date.now()}` : "";
       const ids = [
         await enqueueMessage(db, {
@@ -1183,15 +1309,15 @@ export function notifyConfirmed(bookingId: string, opts: { resend?: boolean } = 
           template: "booking_confirmed",
           params: {
             name: d.customer.name,
-            sport: siteConfig.sports[d.sport].label,
+            sport: b.passId ? `${siteConfig.sports[d.sport].label} monthly pass` : siteConfig.sports[d.sport].label,
             court: d.courtName,
-            date: formatDate(b.startAt),
+            date,
             time: when,
             code: b.bookingCode,
             advance: formatINR(netPaid(d.payments)),
             balance: formatINR(b.balancePaidAt ? 0 : b.balanceAmount),
             map: siteConfig.directionsUrl,
-            policy: policySummary(settings),
+            policy: b.passId ? PASS_POLICY : policySummary(settings),
           },
           dedupeKey: `booking_confirmed:${bookingId}${suffix}`,
         }),
@@ -1207,8 +1333,8 @@ export function notifyConfirmed(bookingId: string, opts: { resend?: boolean } = 
               code: b.bookingCode,
               name: d.customer.name,
               phone: d.customer.phone,
-              court: d.courtName,
-              date: formatDate(b.startAt),
+              court: b.passId ? `${d.courtName}, monthly pass` : d.courtName,
+              date,
               time: when,
               amount: formatINR(netPaid(d.payments)),
               source: b.source,
@@ -1238,9 +1364,9 @@ export function notifyCancelled(bookingId: string, refund: number, dedupe?: stri
         params: {
           name: d.customer.name,
           code: d.booking.bookingCode,
-          date: formatDate(d.booking.startAt),
+          date: d.booking.passDay === 1 ? passDates(d.booking.startAt) : formatDate(d.booking.startAt),
           time: formatTimeRange(d.booking.startAt, d.booking.endAt),
-          refund: cancelledRefundText(await getSettings(db), refund, formatINR(refund)),
+          refund: d.booking.passId && refund <= 0 ? "No refund" : cancelledRefundText(await getSettings(db), refund, formatINR(refund)),
         },
         dedupeKey: dedupe ?? `booking_cancelled:${bookingId}`,
       });
@@ -1268,12 +1394,14 @@ export async function bookingsForPhone(phone: string) {
       courtId: schema.bookings.courtId,
       courtName: schema.courts.name,
       sport: schema.sports.name,
+      /** Monthly pass: paid days still to play (null for an ordinary booking). */
+      passDaysLeft: sql<number | null>`case when ${schema.bookings.passId} is null then null else (select count(*) from "Booking" p where p."passId" = ${schema.bookings.passId} and p."status" = 'CONFIRMED' and p."endAt" > now()) end`.mapWith((v) => (v === null ? null : Number(v))),
     })
     .from(schema.bookings)
     .innerJoin(schema.customers, eq(schema.bookings.customerId, schema.customers.id))
     .innerJoin(schema.courts, eq(schema.bookings.courtId, schema.courts.id))
     .innerJoin(schema.sports, eq(schema.courts.sportId, schema.sports.id))
-    .where(and(eq(schema.customers.phone, phone), inArray(schema.bookings.status, ["PENDING_PAYMENT", "CONFIRMED", "COMPLETED", "CANCELLED", "REFUNDED", "NO_SHOW", "EXPIRED"])))
+    .where(and(eq(schema.customers.phone, phone), notExtraPassDay, inArray(schema.bookings.status, ["PENDING_PAYMENT", "CONFIRMED", "COMPLETED", "CANCELLED", "REFUNDED", "NO_SHOW", "EXPIRED"])))
     .orderBy(desc(schema.bookings.startAt))
     .limit(100);
 }

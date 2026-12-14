@@ -12,7 +12,7 @@ import { seedDatabase } from "@/db/seed";
 import { addDays, istDateKey } from "@/lib/time";
 import { flushBackground } from "@/lib/background";
 import { getPaymentProvider, webhookSignature, type MockPaymentProvider } from "@/lib/providers/payment";
-import { cancelBooking, createBlocks, createOnlineHold, handlePaymentWebhook, refundCancelledBooking, retryPendingRefunds } from "@/lib/booking/service";
+import { cancelBooking, createBlocks, createOnlineHold, createPassHold, handlePaymentWebhook, refundCancelledBooking, retryPendingRefunds } from "@/lib/booking/service";
 import { istToUtc } from "@/lib/time";
 import { getBookingByCode, listCourts } from "@/lib/booking/data";
 import { sendOtp } from "@/lib/otp-service";
@@ -79,6 +79,25 @@ describe.skipIf(!REAL)("real-Postgres races (parallel connections)", () => {
     expect(tally(r)).toEqual({ OK: 1, SLOT_TAKEN: 19 });
     const active = await db.select().from(schema.bookings).where(and(eq(schema.bookings.courtId, cricketId), eq(schema.bookings.status, "PENDING_PAYMENT")));
     expect(active).toHaveLength(1);
+    expect(maxBusy).toBeGreaterThan(1);
+  });
+
+  it("parallel monthly passes and single bookings for one hour → never two owners of a day, no raw DB errors", async () => {
+    const courts = (await listCourts(db)).filter((c) => c.sport === "PICKLEBALL").map((c) => c.id);
+    for (const id of courts) await db.delete(schema.blockedSlots).where(eq(schema.blockedSlots.courtId, id));
+    const start = addDays(istDateKey(NOW), 1);
+    const time = "14:00";
+    const pass = () => createPassHold({ start, time, name: "Race Pass", whatsappOptIn: false, idempotencyKey: `race-${++n}-${Math.random()}`, phone: phoneN() });
+    const { result: r, maxBusy } = await t.overlap(() =>
+      Promise.all([
+        ...Array.from({ length: 10 }, () => outcome(pass())),
+        ...Array.from({ length: 10 }, (_, i) => outcome(hold({ courtId: courts[i % courts.length], date: addDays(start, i), times: [time] }))),
+      ]),
+    );
+    expect(Object.keys(tally(r)).every((k) => k === "OK" || k === "SLOT_TAKEN")).toBe(true);
+    expect(r.slice(0, 10).filter((x) => x === "OK").length).toBeLessThanOrEqual(courts.length);
+    const passRows = (await db.select().from(schema.bookings).where(eq(schema.bookings.status, "PENDING_PAYMENT"))).filter((b) => b.passId);
+    expect(passRows).toHaveLength(30 * r.slice(0, 10).filter((x) => x === "OK").length); // whole passes only
     expect(maxBusy).toBeGreaterThan(1);
   });
 

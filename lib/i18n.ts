@@ -144,8 +144,21 @@ export const TE: Record<string, string> = {
   Free: "ఖాళీ",
   Taken: "బుక్ అయింది",
   "Started today": "ఈరోజు మొదలైంది",
-  "Include paddle & ball rental": "ప్యాడిల్ & బాల్ అద్దెతో",
-  "Request on WhatsApp": "WhatsAppలో అడగండి",
+  "every day": "ప్రతిరోజూ",
+  From: "మొదలు",
+  "Before 6 PM": "సాయంత్రం 6 లోపు",
+  "From 6 PM": "సాయంత్రం 6 నుంచి",
+  "One pickleball hour, every day. From {amount}": "ప్రతిరోజూ ఒక గంట పికెల్‌బాల్. {amount} నుంచి",
+  "Pass price, 30 days": "పాస్ ధర, 30 రోజులు",
+  "Pay at the venue on day 1": "మొదటి రోజు గ్రౌండ్ వద్ద చెల్లించండి",
+  "Pay online now": "ఇప్పుడు ఆన్‌లైన్‌లో చెల్లించండి",
+  "Pay {amount} online to book. Pay the rest at the venue on the first day.": "బుక్ చేయడానికి ఆన్‌లైన్‌లో {amount} చెల్లించండి. మిగతాది మొదటి రోజు గ్రౌండ్ వద్ద చెల్లించండి.",
+  "Paddles and balls can be rented at the venue.": "ప్యాడిల్స్, బాల్స్ గ్రౌండ్ వద్ద అద్దెకు దొరుకుతాయి.",
+  "Once paid, the monthly pass can't be cancelled online and the money is not refunded.": "చెల్లించిన తర్వాత నెలవారీ పాస్‌ను ఆన్‌లైన్‌లో రద్దు చేయలేరు, డబ్బు తిరిగి ఇవ్వబడదు.",
+  "You have a pass waiting for payment.": "మీ పాస్ చెల్లింపు కోసం వేచి ఉంది.",
+  "Pass booked!": "పాస్ బుక్ అయింది!",
+  "Your monthly pass": "మీ నెలవారీ పాస్",
+  "See your pass": "మీ పాస్ చూడండి",
 };
 
 export function translate(lang: Lang, key: string, vars?: Record<string, string | number>): string {

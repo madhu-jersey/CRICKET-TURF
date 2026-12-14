@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, ilike, inArray, lt, or, sql, count, type SQL }
 import { getDb, schema } from "@/db/client";
 import { addDays, istDateKey, istToUtc, istMinutesOfDay, dayOfWeek, timeToMinutes } from "@/lib/time";
 import { listCourts } from "@/lib/booking/data";
+import { notExtraPassDay } from "@/lib/booking/service";
 import type { BookingStatus, BookingSource } from "@/db/schema";
 
 const ACTIVE: BookingStatus[] = ["CONFIRMED", "COMPLETED", "NO_SHOW"];
@@ -93,7 +94,9 @@ export type BookingFilters = {
 
 export async function searchBookings(f: BookingFilters, opts: { pageSize?: number; all?: boolean } = {}) {
   const db = await getDb();
-  const where: SQL[] = [];
+  // A monthly pass is one row (its first day). Its other days are on the Schedule, or found by their code.
+  const code = f.q?.trim().toUpperCase();
+  const where: SQL[] = [code ? or(notExtraPassDay, eq(schema.bookings.bookingCode, code))! : notExtraPassDay];
   if (f.q) {
     const q = `%${f.q.trim().replace(/[%_]/g, "")}%`;
     where.push(or(ilike(schema.customers.name, q), ilike(schema.customers.phone, q), ilike(schema.bookings.bookingCode, q))!);
@@ -122,6 +125,7 @@ export async function searchBookings(f: BookingFilters, opts: { pageSize?: numbe
       balancePaidAt: schema.bookings.balancePaidAt,
       refund: schema.bookings.refundAmount,
       createdAt: schema.bookings.createdAt,
+      passDay: schema.bookings.passDay,
       name: schema.customers.name,
       phone: schema.customers.phone,
       court: schema.courts.name,
@@ -155,7 +159,7 @@ export async function customerList(q?: string) {
       phone: schema.customers.phone,
       optIn: schema.customers.whatsappOptIn,
       createdAt: schema.customers.createdAt,
-      bookings: sql<number>`count(${schema.bookings.id}) filter (where ${schema.bookings.status} in ('CONFIRMED','COMPLETED','NO_SHOW'))`.mapWith(Number),
+      bookings: sql<number>`count(${schema.bookings.id}) filter (where ${schema.bookings.status} in ('CONFIRMED','COMPLETED','NO_SHOW') and coalesce(${schema.bookings.passDay}, 1) = 1)`.mapWith(Number),
       lastVisit: sql<Date | null>`max(${schema.bookings.startAt}) filter (where ${schema.bookings.status} = 'COMPLETED')`.mapWith((v) => (v ? new Date(v) : null)),
       spent: sql<number>`coalesce((select sum(p."amount" - p."refundAmount") from "Payment" p join "Booking" b2 on b2."id" = p."bookingId" where b2."customerId" = ${schema.customers.id} and p."status" in ('PAID','REFUNDED')), 0)`.mapWith(Number),
     })

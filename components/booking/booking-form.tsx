@@ -7,12 +7,11 @@ import { siteConfig, type SportKey } from "@/config/site";
 import { Button } from "@/components/ui/button";
 import { Alert, Input } from "@/components/ui/field";
 import { AnimatedNumber } from "@/components/ui/animated-number";
-import { CheckIcon } from "@/components/ui/icons";
 import { chipClass } from "@/components/booking/chips";
 import { FlowBar } from "@/components/booking/flow-bar";
 import { TaskHeader } from "@/components/site/header";
 import { useT } from "@/components/site/site-context";
-import { OtpVerify } from "@/components/booking/otp-verify";
+import { PhoneCheck, PHONE_RE } from "@/components/booking/phone-check";
 import { PaymentPanel } from "@/components/booking/payment-panel";
 import { priceBreakdown } from "@/lib/pricing";
 import { answerMatches, sameSelection, type GridAnswer, type GridSelection } from "@/lib/availability-client";
@@ -47,7 +46,6 @@ type State = {
 
 const STORAGE_KEY = "bba-booking-form";
 const MAX_HOURS = 4;
-const PHONE_RE = /^[6-9]\d{9}$/;
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 const PERIODS = [
@@ -289,7 +287,7 @@ export function BookingForm({
   // ── Details ──
   const nameOk = s.name.replace(/\s+/g, " ").trim().length >= 2 && s.name.trim().length <= 50;
   const phoneOk = PHONE_RE.test(s.phone);
-  const [touched, setTouched] = useState({ name: false, phone: false });
+  const [touched, setTouched] = useState({ name: false });
 
   // ── Hold + pay ──
   const [creating, setCreating] = useState(false);
@@ -528,64 +526,12 @@ export function BookingForm({
           <div className="flex flex-col gap-7">
             <div>
               <label htmlFor="name" className="mb-2 block text-[15px] font-medium">{t("Your name")}</label>
-              <Input id="name" autoComplete="name" placeholder={t("e.g. Karthik Reddy")} value={s.name} maxLength={50} onChange={(e) => update({ name: e.target.value })} onBlur={() => setTouched((v) => ({ ...v, name: true }))} aria-invalid={touched.name && !nameOk} aria-describedby={touched.name && !nameOk ? "name-err" : undefined} />
+              <Input id="name" autoComplete="name" placeholder={t("e.g. Karthik Reddy")} value={s.name} maxLength={50} onChange={(e) => update({ name: e.target.value })} onBlur={() => setTouched({ name: true })} aria-invalid={touched.name && !nameOk} aria-describedby={touched.name && !nameOk ? "name-err" : undefined} />
               {touched.name && !nameOk && <p id="name-err" role="alert" className="mt-1.5 text-sm font-medium text-ember">{t("Please write your name.")}</p>}
             </div>
 
             <div>
-              <label htmlFor="phone" className="mb-2 block text-[15px] font-medium">{t("Mobile number")}</label>
-              <div className="flex">
-                <span className="grid h-12 place-items-center rounded-l-lg border border-r-0 border-line bg-surface-low px-3.5 text-muted">+91</span>
-                <Input
-                  id="phone"
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  placeholder={t("10-digit mobile number")}
-                  className="rounded-l-none tabular-nums"
-                  value={s.phone}
-                  maxLength={10}
-                  onChange={(e) => {
-                    update({ phone: e.target.value.replace(/\D/g, "").slice(0, 10) });
-                    setVerifying(false);
-                  }}
-                  onBlur={() => setTouched((v) => ({ ...v, phone: true }))}
-                  aria-invalid={touched.phone && !phoneOk}
-                  aria-describedby="phone-hint"
-                />
-              </div>
-              <p id="phone-hint" className="mt-1.5 text-[13px] text-muted">
-                {touched.phone && !phoneOk && s.phone.length > 0 ? (
-                  <span className="font-medium text-ember">{t("Please check the number — it should have 10 digits.")}</span>
-                ) : phoneVerified ? null : (
-                  t("We will send a 6-digit code to this number.")
-                )}
-              </p>
-
-              {phoneVerified ? (
-                <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-good" data-testid="phone-verified">
-                  <CheckIcon className="size-5" strokeWidth={3} /> {t("Mobile number verified")}
-                </p>
-              ) : verifying ? (
-                <div className="mt-4 rounded-lg bg-surface-low p-5">
-                  <OtpVerify
-                    key={s.phone}
-                    target={{ phone: `+91${s.phone}` }}
-                    onVerified={async () => {
-                      await refreshSession();
-                      setVerifying(false);
-                    }}
-                    onChangeNumber={() => {
-                      setVerifying(false);
-                      document.getElementById("phone")?.focus();
-                    }}
-                  />
-                </div>
-              ) : (
-                <Button type="button" variant="dark" className="mt-3 w-full" disabled={!phoneOk} onClick={() => setVerifying(true)} data-testid="verify-phone">
-                  {t("Send code to my mobile")}
-                </Button>
-              )}
+              <PhoneCheck phone={s.phone} onPhone={(phone) => update({ phone })} verified={phoneVerified} verifying={verifying} setVerifying={setVerifying} onVerified={refreshSession} />
 
               {settings.offerPercent > 0 && !phoneVerified && (
                 <p className="mt-3 text-[15px] text-muted">{t("New player? {n}% off your first booking", { n: settings.offerPercent })}</p>

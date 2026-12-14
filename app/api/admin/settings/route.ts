@@ -26,6 +26,10 @@ const body = z
     noShowBlockThreshold: z.coerce.number().int().min(0).max(20),
     // Optional so older clients that don't send it leave it unchanged. [SEC-59]
     autoCompleteHours: z.coerce.number().int().min(0).max(72).optional(),
+    // Monthly pass. Optional for older clients, like autoCompleteHours.
+    passDayPrice: z.coerce.number().int().min(100).max(1_000_000).optional(),
+    passNightPrice: z.coerce.number().int().min(100).max(1_000_000).optional(),
+    passAdvance: z.coerce.number().int().min(100).max(1_000_000).optional(),
     otpDailyCapNew: z.coerce.number().int().min(10).max(100000),
     otpDailyCapReturning: z.coerce.number().int().min(10).max(100000),
     otpSendPerIpHour: z.coerce.number().int().min(1).max(10000),
@@ -38,7 +42,11 @@ const body = z
     mapLink: z.string().trim().url("Enter a full map link starting with https://").max(500),
     phone: phoneSchema,
   })
-  .refine((v) => v.advanceType !== "PERCENT" || v.advanceValue <= 100, { message: "Percent advance must be 100 or less", path: ["advanceValue"] });
+  .refine((v) => v.advanceType !== "PERCENT" || v.advanceValue <= 100, { message: "Percent advance must be 100 or less", path: ["advanceValue"] })
+  .refine((v) => !v.passAdvance || v.passAdvance <= Math.min(v.passDayPrice ?? Infinity, v.passNightPrice ?? Infinity), {
+    message: "The part of the pass paid online can't be more than the pass price",
+    path: ["passAdvance"],
+  });
 
 export const PUT = adminRoute("OWNER", async (req, { admin }) => {
   const b = body.parse(await readJson(req));

@@ -113,6 +113,9 @@ export const bookings = pgTable("Booking", {
   cancelReason: text("cancelReason"),
   idempotencyKey: text("idempotencyKey"),
   reminderSentAt: ts("reminderSentAt"),
+  /** Monthly pass: 30 bookings share a passId; passDay 1 carries the price and the payments. */
+  passId: text("passId"),
+  passDay: integer("passDay"),
   notes: text("notes"),
   createdAt: ts("createdAt").notNull().defaultNow(),
   updatedAt: ts("updatedAt").notNull().defaultNow(),
@@ -220,6 +223,9 @@ export const settings = pgTable("Settings", {
   mapLink: text("mapLink").notNull(),
   phone: text("phone").notNull(),
   autoCompleteHours: integer("autoCompleteHours").notNull().default(6),
+  passDayPrice: integer("passDayPrice").notNull().default(9000),
+  passNightPrice: integer("passNightPrice").notNull().default(13000),
+  passAdvance: integer("passAdvance").notNull().default(2000),
   updatedAt: ts("updatedAt").notNull().defaultNow(),
 });
 

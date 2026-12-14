@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/admin/shell";
 import { balanceApplies } from "@/lib/booking/balance";
 import { inr } from "@/lib/utils";
 
-type Row = { id: string; code: string; startAt: string; endAt: string; status: string; source: string; total: number; balance: number; balancePaidAt: string | null; name: string; phone: string; court: string };
+type Row = { id: string; code: string; startAt: string; endAt: string; status: string; source: string; total: number; balance: number; balancePaidAt: string | null; name: string; phone: string; court: string; passDay?: number | null };
 
 const fmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
@@ -23,7 +23,7 @@ export function BookingsTable({ rows, role }: { rows: Row[]; role: "OWNER" | "ST
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-base font-bold">{r.name}</p>
-                  <p className="text-sm text-zinc-600">{fmt.format(new Date(r.startAt))} · {r.court}</p>
+                  <p className="text-sm text-zinc-600">{fmt.format(new Date(r.startAt))} · {r.court}{r.passDay ? " · monthly pass" : ""}</p>
                 </div>
                 <StatusBadge status={r.status} />
               </div>
@@ -61,7 +61,7 @@ export function BookingsTable({ rows, role }: { rows: Row[]; role: "OWNER" | "ST
               <tr key={r.id} className="hover:bg-zinc-50">
                 <td className="px-4 py-3 font-mono text-xs">{r.code}<span className="block font-sans text-[11px] text-zinc-500">{r.source.replace("_", "-").toLowerCase()}</span></td>
                 <td className="px-4 py-3">{fmt.format(new Date(r.startAt))}</td>
-                <td className="px-4 py-3">{r.court}</td>
+                <td className="px-4 py-3">{r.court}{r.passDay && <span className="block text-xs font-semibold text-brand">Monthly pass</span>}</td>
                 <td className="px-4 py-3">{r.name}<span className="block text-xs text-zinc-500">{r.phone}</span></td>
                 <td className="px-4 py-3"><StatusBadge status={r.status} /></td>
                 <td className="px-4 py-3 text-right tabular-nums">{inr(r.total)}</td>

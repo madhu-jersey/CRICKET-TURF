@@ -63,7 +63,7 @@ export function HoldTimer({ until }: { until: string | null }) {
  * window keeps the hold, and "Try again" restarts it. With `sticky` the pay button sits in a bar at
  * the bottom of the screen (booking step 3). `children` is what is being paid for.
  */
-export function PaymentPanel({ hold, onExpired, sticky = false, children }: { hold: HoldResponse; onExpired?: () => void; sticky?: boolean; children?: React.ReactNode }) {
+export function PaymentPanel({ hold, onExpired, sticky = false, againHref = "/book", children }: { hold: HoldResponse; onExpired?: () => void; sticky?: boolean; againHref?: string; children?: React.ReactNode }) {
   const router = useRouter();
   const t = useT();
   const { phone: venuePhone } = useSite();
@@ -92,6 +92,7 @@ export function PaymentPanel({ hold, onExpired, sticky = false, children }: { ho
         await api("/api/payments/verify", { method: "POST", json: r });
         try {
           sessionStorage.removeItem("bba-booking-form");
+          sessionStorage.removeItem("bba-pass-hold");
         } catch {
           /* ignore */
         }
@@ -180,7 +181,7 @@ export function PaymentPanel({ hold, onExpired, sticky = false, children }: { ho
         <p className="text-sm leading-relaxed">
           The payment wasn&apos;t finished in time, so the slot is free again. If money was cut from your account, we&apos;ll confirm the booking or return the money automatically.
         </p>
-        <a href="/book" className={buttonClass("dark", "md", "w-full max-w-xs")}>{t("Book again")}</a>
+        <a href={againHref} className={buttonClass("dark", "md", "w-full max-w-xs")}>{t("Book again")}</a>
       </div>
     );
   }
