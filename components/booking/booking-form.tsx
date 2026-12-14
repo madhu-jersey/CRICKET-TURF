@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { siteConfig, type SportKey } from "@/config/site";
 import { Button } from "@/components/ui/button";
 import { Alert, Input } from "@/components/ui/field";
 import { AnimatedNumber } from "@/components/ui/animated-number";
-import { ArrowRightIcon, CalendarIcon, CalendarXIcon, CheckIcon, CricketIcon, GiftIcon, MoonIcon, PaddleIcon, SunIcon, SunriseIcon, SunsetIcon, TicketIcon } from "@/components/ui/icons";
+import { CheckIcon } from "@/components/ui/icons";
 import { chipClass } from "@/components/booking/chips";
 import { FlowBar } from "@/components/booking/flow-bar";
 import { TaskHeader } from "@/components/site/header";
@@ -50,25 +51,23 @@ const PHONE_RE = /^[6-9]\d{9}$/;
 const newKey = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
 const PERIODS = [
-  { key: "morning", label: "Morning", Icon: SunriseIcon, test: (h: number) => h < 12 },
-  { key: "afternoon", label: "Afternoon", Icon: SunIcon, test: (h: number) => h >= 12 && h < 16 },
-  { key: "evening", label: "Evening", Icon: SunsetIcon, test: (h: number) => h >= 16 && h < 19 },
-  { key: "night", label: "Night", Icon: MoonIcon, test: (h: number) => h >= 19 },
+  { key: "morning", label: "Morning", test: (h: number) => h < 12 },
+  { key: "afternoon", label: "Afternoon", test: (h: number) => h >= 12 && h < 16 },
+  { key: "evening", label: "Evening", test: (h: number) => h >= 16 && h < 19 },
+  { key: "night", label: "Night", test: (h: number) => h >= 19 },
 ] as const;
 
-const SPORT_ICON: Record<SportKey, typeof CricketIcon> = { CRICKET: CricketIcon, PICKLEBALL: PaddleIcon };
-
-const H2 = "text-[13px] font-semibold uppercase text-muted";
+const H2 = "font-display text-lg font-semibold leading-snug";
 
 function Stepper({ step }: { step: 1 | 2 | 3 }) {
   const t = useT();
   return (
-    <ol className="grid grid-cols-3 gap-1.5" aria-label="Booking steps">
+    <ol className="grid grid-cols-3 gap-2 pb-3 pt-1" aria-label="Booking steps">
       {["Slot", "Details", "Pay"].map((label, i) => {
         const n = i + 1;
         return (
-          <li key={label} aria-current={n === step ? "step" : undefined} className={cn("flex min-h-8 items-center justify-center gap-1 rounded-lg text-xs font-semibold", n === step ? "bg-flood text-flood-ink" : n < step ? "bg-turf-2 text-white" : "bg-turf-2/50 text-mist")}>
-            {n < step ? <CheckIcon className="size-4 text-flood" strokeWidth={3} /> : `${n}.`} {t(label)}
+          <li key={label} aria-current={n === step ? "step" : undefined} className={cn("border-t-4 pt-2 text-[13px]", n <= step ? "border-brand" : "border-surface-high", n === step ? "font-semibold text-ink" : "text-muted")}>
+            {t(label)}
           </li>
         );
       })}
@@ -261,7 +260,6 @@ export function BookingForm({
 
   const visible = (slots ?? []).filter((slot) => slot.state !== "PAST");
   const anyFree = visible.some((x) => x.state === "AVAILABLE");
-  const basePrice = Math.min(...(slots ?? []).filter((x) => x.price > 0).map((x) => x.price));
 
   // ── Fully booked day: find the next day with a free time on this court ──
   const dayIndex = dates.findIndex((d) => d.key === s.date);
@@ -366,7 +364,6 @@ export function BookingForm({
   };
 
   const dateObj = dates.find((x) => x.key === s.date);
-  const SportIcon = s.sport ? SPORT_ICON[s.sport] : CricketIcon;
   const otherSport: SportKey = s.sport === "PICKLEBALL" ? "CRICKET" : "PICKLEBALL";
   const pickSport = (sp: SportKey) => {
     setNotice(null);
@@ -374,26 +371,18 @@ export function BookingForm({
   };
 
   const summary = (
-    <section aria-labelledby="h-summary" className="rounded-2xl border border-line bg-surface p-4">
-      <div className="flex items-start justify-between gap-3 border-b border-line pb-3">
-        <div>
-          <h2 id="h-summary" className="font-display text-xl font-bold uppercase leading-tight">{court?.name ?? (s.sport ? t(siteConfig.sports[s.sport].label) : "")}</h2>
-          <p className="mt-0.5 text-[13px] tabular-nums text-muted">{dateObj ? `${dayName(dateObj.key)}${dateObj.label === "Today" || dateObj.label === "Tomorrow" ? `, ${dateObj.sub}` : ""}` : ""}</p>
-          <p className="text-[13px] font-semibold tabular-nums">{timeLabel}</p>
-        </div>
-        <SportIcon className="size-7 shrink-0 text-turf" />
-      </div>
-      <dl className="mt-3 space-y-2 text-sm tabular-nums">
-        <div className="flex justify-between gap-3"><dt className="text-muted">{t("Total slot fee")}</dt><dd className="font-semibold">{inr(price.subtotal)}</dd></div>
-        {price.discount > 0 && (
-          <div className="flex justify-between gap-3 text-pitch-600" data-testid="discount-line">
-            <dt className="flex items-center gap-1.5 font-semibold"><GiftIcon className="size-4" /> {t("New customer offer")}</dt>
-            <dd className="font-semibold">−{inr(price.discount)}</dd>
-          </div>
-        )}
-        {price.discount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted">{t("Total")}</dt><dd className="font-semibold">{inr(price.total)}</dd></div>}
-        <div className="-mx-1 flex justify-between gap-3 rounded-lg bg-mint px-3 py-2 font-semibold text-mint-ink"><dt>{t("Pay advance now")}</dt><dd>{inr(price.advance)}</dd></div>
-        <div className="flex justify-between gap-3"><dt className="text-muted">{t("Balance at venue")}</dt><dd className="font-semibold">{inr(price.balance)}</dd></div>
+    <section aria-labelledby="h-summary">
+      <h2 id="h-summary" className={H2}>{court?.name ?? (s.sport ? t(siteConfig.sports[s.sport].label) : "")}</h2>
+      <p className="mt-1 tabular-nums text-muted">
+        {dateObj ? `${dayName(dateObj.key)}${dateObj.label === "Today" || dateObj.label === "Tomorrow" ? `, ${dateObj.sub}` : ""}` : ""}
+        <span className="block">{timeLabel}</span>
+      </p>
+      <dl className="mt-5 space-y-3 tabular-nums">
+        <div className="flex justify-between gap-3"><dt className="text-muted">{t("Total slot fee")}</dt><dd>{inr(price.subtotal)}</dd></div>
+        {price.discount > 0 && <div className="flex justify-between gap-3" data-testid="discount-line"><dt className="text-muted">{t("New customer offer")}</dt><dd>−{inr(price.discount)}</dd></div>}
+        {price.discount > 0 && <div className="flex justify-between gap-3"><dt className="text-muted">{t("Total")}</dt><dd>{inr(price.total)}</dd></div>}
+        <div className="flex justify-between gap-3"><dt className="text-muted">{t("Balance at venue")}</dt><dd>{inr(price.balance)}</dd></div>
+        <div className="flex items-baseline justify-between gap-3 border-t border-line pt-4 text-lg font-semibold"><dt>{t("Pay advance now")}</dt><dd className="text-2xl">{inr(price.advance)}</dd></div>
       </dl>
     </section>
   );
@@ -404,38 +393,41 @@ export function BookingForm({
         <Stepper step={step} />
       </TaskHeader>
 
-      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 pb-32 pt-4">
+      <div className="mx-auto flex max-w-2xl flex-col gap-4 px-[18px] pb-36 pt-3">
         {step === 1 && (
           <>
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-high p-1" role="radiogroup" aria-label={t("Choose your court")}>
-              {(["CRICKET", "PICKLEBALL"] as SportKey[]).map((sp) => {
-                const on = s.sport === sp;
-                const Icon = SPORT_ICON[sp];
-                return (
-                  <button key={sp} type="button" role="radio" aria-checked={on} disabled={courtsFor(sp).length === 0} onClick={() => pickSport(sp)} className={cn("tap flex min-h-12 items-center justify-center gap-2 rounded-lg text-[15px] font-semibold transition disabled:opacity-50", on ? "bg-turf text-white shadow-sm" : "text-muted hover:bg-surface-mid")}>
-                    <Icon className={cn("size-5", on && "text-flood")} /> {t(siteConfig.sports[sp].label)}
-                  </button>
-                );
-              })}
+            <div>
+              <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={t("Choose your court")}>
+                {(["CRICKET", "PICKLEBALL"] as SportKey[]).map((sp) => {
+                  const on = s.sport === sp;
+                  return (
+                    <button key={sp} type="button" role="radio" aria-checked={on} disabled={courtsFor(sp).length === 0} onClick={() => pickSport(sp)} className="tap group rounded-2xl text-left disabled:opacity-50">
+                      <span className={cn("relative block h-32 overflow-hidden rounded-2xl transition sm:h-44", on ? "ring-4 ring-brand" : "group-hover:brightness-110")}>
+                        <Image src={sp === "CRICKET" ? siteConfig.images.cricketCard : siteConfig.images.pickleballCard} alt="" fill sizes="(min-width: 672px) 330px, 50vw" className="object-cover" />
+                        <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#0a1b3a]/85 to-transparent to-65%" />
+                        <span className="absolute inset-x-3.5 bottom-3 text-[17px] font-semibold leading-tight text-white">{t(siteConfig.sports[sp].label)}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {s.sport === "PICKLEBALL" && (
+                <Link href="/pass" className="tap mt-2 inline-flex min-h-11 items-center text-[15px] text-muted underline decoration-line decoration-2 underline-offset-[6px] hover:text-ink">
+                  {t("Play regularly? Get a pickleball monthly pass")}
+                </Link>
+              )}
             </div>
 
-            {s.sport === "PICKLEBALL" && (
-              <Link href="/pass" className="tap flex items-center justify-between gap-3 rounded-xl bg-mint px-3.5 py-3 text-[13px] font-semibold text-mint-ink">
-                <span className="flex items-center gap-2"><TicketIcon className="size-5 shrink-0" /> {t("Play regularly? Get a pickleball monthly pass")}</span>
-                <ArrowRightIcon className="size-5 shrink-0" />
-              </Link>
-            )}
-
-            <section aria-labelledby="h-date" className="flex flex-col gap-2">
+            <section aria-labelledby="h-date" className="card flex flex-col gap-4 p-[18px]">
               <h2 id="h-date" className={H2}>{t("Select date")}</h2>
-              <ul className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1">
+              <ul className="no-scrollbar -mx-[18px] flex snap-x scroll-px-[18px] gap-2 overflow-x-auto px-[18px]">
                 {dates.map((d) => {
                   const on = s.date === d.key;
                   return (
                     <li key={d.key} className="snap-start">
-                      <button type="button" aria-pressed={on} onClick={() => { setNotice(null); update({ date: d.key, times: [] }); }} className={cn("tap flex min-h-14 min-w-[84px] flex-col items-center justify-center rounded-full border px-4 transition", on ? "border-turf bg-turf text-white" : "border-line bg-surface hover:border-turf")}>
-                        <span className="text-xs font-semibold">{t(d.label)}</span>
-                        <span className={cn("whitespace-nowrap text-[13px] font-semibold tabular-nums", on && "text-flood")}>{d.sub}</span>
+                      <button type="button" aria-pressed={on} onClick={() => { setNotice(null); update({ date: d.key, times: [] }); }} className={cn("tap flex min-h-[68px] min-w-[84px] flex-col items-center justify-center gap-1 rounded-lg border px-3 transition", on ? "border-coal bg-coal text-white" : "border-transparent bg-surface-low hover:border-coal")}>
+                        <span className={cn("text-[13px]", on ? "text-white" : "text-muted")}>{t(d.label)}</span>
+                        <span className="whitespace-nowrap text-[15px] font-semibold tabular-nums">{d.sub}</span>
                       </button>
                     </li>
                   );
@@ -444,11 +436,11 @@ export function BookingForm({
             </section>
 
             {sportCourts.length > 1 && (
-              <section aria-labelledby="h-court" className="flex flex-col gap-2">
+              <section aria-labelledby="h-court" className="card flex flex-col gap-4 p-[18px]">
                 <h2 id="h-court" className={H2}>{t("Select court")}</h2>
                 <div className="grid grid-cols-2 gap-2">
                   {sportCourts.map((c) => (
-                    <button key={c.id} type="button" aria-pressed={s.courtId === c.id} onClick={() => { setNotice(null); update({ courtId: c.id, times: [] }); }} className={cn("tap min-h-12 rounded-xl border px-3 text-[13px] font-semibold transition", s.courtId === c.id ? "border-turf bg-turf text-white" : "border-line bg-surface hover:border-turf")}>
+                    <button key={c.id} type="button" aria-pressed={s.courtId === c.id} onClick={() => { setNotice(null); update({ courtId: c.id, times: [] }); }} className={cn("tap min-h-12 rounded-lg border px-2 text-[15px] font-medium transition", s.courtId === c.id ? "border-coal bg-coal text-white" : "border-transparent bg-surface-low hover:border-coal")}>
                       {c.name}
                     </button>
                   ))}
@@ -456,10 +448,10 @@ export function BookingForm({
               </section>
             )}
 
-            <section aria-labelledby="h-time" className="flex flex-col gap-3">
+            <section aria-labelledby="h-time" className="card flex flex-col gap-5 p-[18px]">
               <div>
                 <h2 id="h-time" className={H2}>{t("Select time")}</h2>
-                <p className="mt-0.5 text-[13px] text-muted" data-testid="slot-grid-state" data-selection={selection ? `${selection.courtId}|${selection.date}` : ""} data-grid-for={slots && grid ? `${grid.courtId}|${grid.date}` : ""}>
+                <p className="mt-1 text-[15px] text-muted" data-testid="slot-grid-state" data-selection={selection ? `${selection.courtId}|${selection.date}` : ""} data-grid-for={slots && grid ? `${grid.courtId}|${grid.date}` : ""}>
                   {t("Tap back-to-back times to play longer.")}
                 </p>
               </div>
@@ -469,23 +461,22 @@ export function BookingForm({
                   {slotsError} <button type="button" className="underline" onClick={() => void loadSlots()}>{t("Try again")}</button>
                 </Alert>
               )}
-              {!slots && !slotsError && <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{Array.from({ length: 12 }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-surface-low" />)}</div>}
+              {!slots && !slotsError && <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{Array.from({ length: 12 }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-surface-low" />)}</div>}
 
               {isFull && (
-                <div className="flex flex-col items-center gap-3 rounded-2xl border border-line bg-surface-low px-4 py-8 text-center" data-testid="no-free-times">
-                  <span className="grid size-14 place-items-center rounded-full bg-warn-soft text-warn"><CalendarXIcon className="size-7" /></span>
-                  <p className="font-display text-2xl font-bold uppercase leading-tight">{t(visible.length ? "{day} is fully booked" : "No times left {day}", { day: dayName(s.date) })}</p>
-                  {visible.length > 0 && <p className="text-sm text-muted">{t("All {sport} times on this day are taken.", { sport: s.sport ? t(siteConfig.sports[s.sport].label) : "" })}</p>}
+                <div className="flex flex-col items-start gap-3 rounded-lg bg-surface-low p-6" data-testid="no-free-times">
+                  <p className="font-display text-xl font-semibold leading-tight">{t(visible.length ? "{day} is fully booked" : "No times left {day}", { day: dayName(s.date) })}</p>
+                  {visible.length > 0 && <p className="text-muted">{t("All {sport} times on this day are taken.", { sport: s.sport ? t(siteConfig.sports[s.sport].label) : "" })}</p>}
                   {suggestion && (
                     <>
-                      <p className="text-sm font-semibold">{t("{day} has {n} open slots from {time}.", { day: dayName(suggestion.day), n: suggestion.open, time: suggestion.first })}</p>
-                      <Button type="button" variant="flood" className="w-full max-w-xs" onClick={() => update({ date: suggestion.day, times: [] })}>
-                        {t("Check {day}", { day: dayName(suggestion.day) })} <ArrowRightIcon className="size-5" />
+                      <p>{t("{day} has {n} open slots from {time}.", { day: dayName(suggestion.day), n: suggestion.open, time: suggestion.first })}</p>
+                      <Button type="button" variant="primary" className="mt-2" onClick={() => update({ date: suggestion.day, times: [] })}>
+                        {t("Check {day}", { day: dayName(suggestion.day) })}
                       </Button>
                     </>
                   )}
                   {courtsFor(otherSport).length > 0 && (
-                    <button type="button" className="tap min-h-11 text-[13px] font-semibold text-turf underline" onClick={() => pickSport(otherSport)}>
+                    <button type="button" className="tap min-h-11 text-[13px] font-semibold text-ink underline" onClick={() => pickSport(otherSport)}>
                       {t("Or check {sport} for this day", { sport: t(siteConfig.sports[otherSport].label) })}
                     </button>
                   )}
@@ -494,21 +485,12 @@ export function BookingForm({
 
               {slots && anyFree && (
                 <>
-                  <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted" aria-label="Legend">
-                    <li className="flex items-center gap-1.5"><span aria-hidden className="size-3.5 rounded border border-line bg-surface" /> {t("Available")}</li>
-                    <li className="flex items-center gap-1.5"><span aria-hidden className="size-3.5 rounded border border-turf bg-flood" /> {t("Selected")}</li>
-                    <li className="flex items-center gap-1.5"><span aria-hidden className="size-3.5 rounded bg-surface-high" /> {t("Booked")}</li>
-                    <li className="flex items-center gap-1.5 font-semibold text-warn">₹ {t("Peak price")}</li>
-                  </ul>
-                  {PERIODS.map(({ key, label, Icon, test }) => {
+                  {PERIODS.map(({ key, label, test }) => {
                     const group = visible.filter((slot) => test(Number(slot.time.slice(0, 2))));
                     if (!group.length) return null;
                     return (
                       <div key={key}>
-                        <p className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">
-                          <Icon className="size-[18px] text-turf" /> {t(label)}
-                          {key === "night" && <span className="ml-1 rounded-full bg-warn-soft px-2 py-0.5 text-xs text-warn-ink">{t("Floodlights on")}</span>}
-                        </p>
+                        <p className="mb-2.5 text-[15px] font-medium">{t(label)}</p>
                         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4" aria-label={t(label)}>
                           {group.map((slot) => {
                             const free = slot.state === "AVAILABLE";
@@ -526,8 +508,8 @@ export function BookingForm({
                                   data-time={slot.time}
                                   className={chipClass(on ? "on" : free ? "free" : "off")}
                                 >
-                                  <span className={cn("text-[13px] font-semibold tabular-nums", !free && "line-through")}>{slot.label}</span>
-                                  <span className={cn("text-xs tabular-nums", free && !on && (slot.price > basePrice ? "font-semibold text-warn" : "text-muted"))}>{free ? inr(slot.price) : t(slot.state === "BOOKED" ? "Booked" : "Closed")}</span>
+                                  <span className={cn("text-[15px] font-medium tabular-nums", !free && "line-through decoration-1")}>{slot.label}</span>
+                                  <span className={cn("mt-0.5 text-[13px] tabular-nums", free && !on && "text-muted", on && "text-white")}>{free ? inr(slot.price) : t(slot.state === "BOOKED" ? "Booked" : "Closed")}</span>
                                 </button>
                               </li>
                             );
@@ -543,21 +525,17 @@ export function BookingForm({
         )}
 
         {step === 2 && (
-          <>
-            <p className="flex items-center gap-2 rounded-xl bg-mint px-3.5 py-3 text-[13px] font-semibold tabular-nums text-mint-ink">
-              <CalendarIcon className="size-5 shrink-0" /> <span>{court?.name} · {dayName(s.date)}<span className="block">{timeLabel}</span></span>
-            </p>
-
+          <div className="flex flex-col gap-7">
             <div>
-              <label htmlFor="name" className="mb-1 block text-[13px] font-semibold">{t("Your name")}</label>
+              <label htmlFor="name" className="mb-2 block text-[15px] font-medium">{t("Your name")}</label>
               <Input id="name" autoComplete="name" placeholder={t("e.g. Karthik Reddy")} value={s.name} maxLength={50} onChange={(e) => update({ name: e.target.value })} onBlur={() => setTouched((v) => ({ ...v, name: true }))} aria-invalid={touched.name && !nameOk} aria-describedby={touched.name && !nameOk ? "name-err" : undefined} />
               {touched.name && !nameOk && <p id="name-err" role="alert" className="mt-1.5 text-sm font-medium text-ember">{t("Please write your name.")}</p>}
             </div>
 
             <div>
-              <label htmlFor="phone" className="mb-1 block text-[13px] font-semibold">{t("Mobile number")}</label>
+              <label htmlFor="phone" className="mb-2 block text-[15px] font-medium">{t("Mobile number")}</label>
               <div className="flex">
-                <span className="grid h-12 place-items-center rounded-l-xl border border-r-0 border-line bg-surface-low px-3 font-semibold text-muted">+91</span>
+                <span className="grid h-12 place-items-center rounded-l-lg border border-r-0 border-line bg-surface-low px-3.5 text-muted">+91</span>
                 <Input
                   id="phone"
                   type="tel"
@@ -585,11 +563,11 @@ export function BookingForm({
               </p>
 
               {phoneVerified ? (
-                <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-pitch-600" data-testid="phone-verified">
+                <p className="mt-1 flex items-center gap-2 text-sm font-semibold text-good" data-testid="phone-verified">
                   <CheckIcon className="size-5" strokeWidth={3} /> {t("Mobile number verified")}
                 </p>
               ) : verifying ? (
-                <div className="mt-3 rounded-2xl border border-line bg-surface-low p-4">
+                <div className="mt-4 rounded-lg bg-surface-low p-5">
                   <OtpVerify
                     key={s.phone}
                     target={{ phone: `+91${s.phone}` }}
@@ -610,52 +588,52 @@ export function BookingForm({
               )}
 
               {settings.offerPercent > 0 && !phoneVerified && (
-                <p className="mt-3 flex items-center gap-2 text-[13px] font-semibold text-pitch-600"><GiftIcon className="size-5 shrink-0" /> {t("New player? {n}% off your first booking", { n: settings.offerPercent })}</p>
+                <p className="mt-3 text-[15px] text-muted">{t("New player? {n}% off your first booking", { n: settings.offerPercent })}</p>
               )}
               {phoneVerified && settings.offerPercent > 0 && verified!.offerPercent === 0 && (verified!.offerReason === "DEVICE_USED" || verified!.offerReason === "RETURNING_NUMBER") && (
-                <p className="mt-2 rounded-xl bg-surface-low px-3.5 py-3 text-sm text-muted" data-testid="offer-not-eligible">
+                <p className="mt-2 text-[15px] text-muted" data-testid="offer-not-eligible">
                   {verified!.offerReason === "DEVICE_USED"
                     ? "The new-customer offer has already been used on this phone. It's one offer per phone and per number."
                     : "Welcome back! The new-customer offer is only for a first booking."}
                 </p>
               )}
               {phoneVerified && verified!.offerPercent > 0 && (
-                <p className="mt-2 flex items-center gap-2 rounded-xl bg-mint px-3.5 py-3 text-sm font-semibold text-mint-ink" data-testid="offer-applied">
-                  <GiftIcon className="size-5 shrink-0" /> Welcome! You get {verified!.offerPercent}% off this booking.
+                <p className="mt-1 text-[15px] font-medium text-good" data-testid="offer-applied">
+                  Welcome! You get {verified!.offerPercent}% off this booking.
                 </p>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 items-end gap-3">
               <div>
-                <label htmlFor="players" className="mb-1 block text-[13px] font-semibold">{t("Players (optional)")}</label>
+                <label htmlFor="players" className="mb-2 block text-[15px] font-medium">{t("Players (optional)")}</label>
                 <Input id="players" inputMode="numeric" placeholder={s.sport === "PICKLEBALL" ? "4" : "14"} value={s.players} onChange={(e) => update({ players: e.target.value.replace(/\D/g, "").slice(0, 2) })} />
               </div>
               <div>
-                <label htmlFor="team" className="mb-1 block text-[13px] font-semibold">{t("Team name (optional)")}</label>
+                <label htmlFor="team" className="mb-2 block text-[15px] font-medium">{t("Team name (optional)")}</label>
                 <Input id="team" maxLength={40} value={s.team} onChange={(e) => update({ team: e.target.value })} />
               </div>
             </div>
 
-            {summary}
+            <div className="card p-[18px]">{summary}</div>
 
             <div className="flex flex-col gap-1">
               <label className="tap flex min-h-12 cursor-pointer items-center gap-3 text-[15px]">
-                <input type="checkbox" className="size-6 shrink-0 accent-turf" checked={s.optIn} onChange={(e) => update({ optIn: e.target.checked })} />
+                <input type="checkbox" className="size-6 shrink-0 accent-coal" checked={s.optIn} onChange={(e) => update({ optIn: e.target.checked })} />
                 {t("Send booking confirmation on WhatsApp")}
               </label>
               <label className="tap flex min-h-12 cursor-pointer items-center gap-3 text-[15px]">
-                <input id="terms" type="checkbox" className="size-6 shrink-0 accent-turf" checked={s.terms} onChange={(e) => update({ terms: e.target.checked })} data-testid="terms" />
+                <input id="terms" type="checkbox" className="size-6 shrink-0 accent-coal" checked={s.terms} onChange={(e) => update({ terms: e.target.checked })} data-testid="terms" />
                 <span>
-                  I agree to the <Link href="/refund-policy" target="_blank" className="font-semibold text-turf underline">rules</Link> and{" "}
-                  <Link href="/terms" target="_blank" className="font-semibold text-turf underline">terms</Link>
+                  I agree to the <Link href="/refund-policy" target="_blank" className="font-medium underline underline-offset-4">rules</Link> and{" "}
+                  <Link href="/terms" target="_blank" className="font-medium underline underline-offset-4">terms</Link>
                 </span>
               </label>
               <p className="mt-1 text-[13px] text-muted" data-testid="form-policy">{settings.policy}</p>
             </div>
             <div aria-live="polite" className="empty:hidden">{hint && missing && <Alert tone="warn">{t(missing.text)}</Alert>}</div>
             {error && <Alert>{error}</Alert>}
-          </>
+          </div>
         )}
 
         {s.hold && (
@@ -669,12 +647,12 @@ export function BookingForm({
                   </Alert>
                 </div>
               )}
-              {summary}
+              <div className="card p-[18px]">{summary}</div>
               <p className="text-[13px] text-muted">
                 {t("Booking code")}: <strong className="font-mono text-ink" data-testid="hold-code">{s.hold.bookingCode}</strong>
               </p>
               <p className="text-[13px] leading-relaxed text-muted">
-                {settings.policy} <Link href="/refund-policy" target="_blank" className="font-semibold text-turf underline">Read more</Link>
+                {settings.policy} <Link href="/refund-policy" target="_blank" className="font-medium text-ink underline underline-offset-4">Read more</Link>
               </p>
             </PaymentPanel>
             <button type="button" onClick={startOver} className="tap min-h-11 self-center px-4 text-[13px] font-semibold text-muted underline">
@@ -687,16 +665,16 @@ export function BookingForm({
       {step !== 3 && (
         <FlowBar>
           <div className="min-w-0">
-            <p className="text-xl font-bold leading-tight tabular-nums" data-testid="live-total">
+            <p className="font-display text-2xl font-semibold leading-tight tabular-nums" data-testid="live-total">
               {selected.length ? <AnimatedNumber value={price.total} format={inr} /> : "—"}
             </p>
-            <p className="truncate text-xs tabular-nums text-muted">
+            <p className="truncate text-[13px] tabular-nums text-muted">
               {!selected.length ? t("Tap a time above") : step === 1 ? timeLabel : `${t("Advance to pay")}: ${inr(price.advance)}`}
             </p>
           </div>
           {step === 1 ? (
             <Button type="button" className="shrink-0" disabled={!selected.length} onClick={() => update({ step: 2 })} data-testid="next-action">
-              {t("Continue")} <ArrowRightIcon className="size-5" />
+              {t("Continue")}
             </Button>
           ) : (
             <Button type="button" className="shrink-0" loading={creating} onClick={createHold} data-testid="hold-button">

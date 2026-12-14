@@ -15,7 +15,7 @@ type Blk = { id: string; courtId: string; startAt: string; endAt: string; reason
 type Col = { key: string; courtId: string; date: string; label: string; sub?: string };
 
 const STATUS_CLS: Record<string, string> = {
-  CONFIRMED: "bg-pitch-600 text-white",
+  CONFIRMED: "bg-coal-2 text-white",
   PENDING_PAYMENT: "bg-amber-300 text-amber-950 border border-dashed border-amber-700",
   COMPLETED: "bg-zinc-400 text-white",
   NO_SHOW: "bg-orange-400 text-white",
@@ -120,7 +120,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
               role="tab"
               aria-selected={phoneCourt === c.id}
               onClick={() => setPhoneCourt(c.id)}
-              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold", phoneCourt === c.id ? "border-ink bg-ink text-flood" : "border-zinc-300 bg-white")}
+              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold", phoneCourt === c.id ? "border-ink bg-ink text-white" : "border-zinc-300 bg-white")}
             >
               {c.name}
             </button>
@@ -132,7 +132,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
         <div className="grid select-none" style={{ gridTemplateColumns: `56px repeat(${cols.length}, minmax(${view === "week" ? 92 : 120}px, 1fr))` }}>
           <div className="sticky left-0 z-10 border-b border-zinc-200 bg-white" />
           {cols.map((c) => (
-            <div key={c.key} className={cn("border-b border-l border-zinc-200 px-2 py-2 text-center text-sm font-bold", c.date === today && view === "week" && "bg-flood/30")}>
+            <div key={c.key} className={cn("border-b border-l border-zinc-200 px-2 py-2 text-center text-sm font-bold", c.date === today && view === "week" && "bg-surface-high")}>
               {c.label}
               {c.sub && <span className="block text-xs font-normal text-zinc-500">{c.sub}</span>}
             </div>
@@ -184,7 +184,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
                       className={cn(
                         "absolute inset-x-0 block border-b border-zinc-100 transition",
                         !open && "bg-[repeating-linear-gradient(135deg,#f4f4f5_0_5px,#fff_5px_10px)]",
-                        free && "hover:bg-flood/25",
+                        free && "hover:bg-surface-high",
                         inDrag && "bg-red-200",
                       )}
                       style={{ top: i * ROW_H, height: ROW_H }}
@@ -216,7 +216,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
         </div>
       </div>
       <ul className="mt-3 flex flex-wrap gap-4 text-xs text-zinc-600">
-        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-pitch-600" />Confirmed</li>
+        <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-coal-2" />Confirmed</li>
         <li className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-amber-700 bg-amber-300" />Awaiting payment</li>
         <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-zinc-400" />Completed</li>
         <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-orange-400" />No-show</li>
@@ -226,13 +226,13 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
       {menu && (
         <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center" onClick={(e) => e.target === e.currentTarget && setMenu(null)}>
           <div role="dialog" aria-modal="true" aria-labelledby="slot-menu-title" className="w-full max-w-md rounded-t-2xl bg-white p-5 sm:rounded-2xl">
-            <h2 id="slot-menu-title" className="font-display text-2xl font-bold uppercase">
+            <h2 id="slot-menu-title" className="font-display text-2xl font-semibold">
               {courts.find((c) => c.id === menu.courtId)?.name}
             </h2>
             <p className="text-sm text-zinc-600">{relativeDayLabel(menu.date, today)} {formatDateShort(istToUtc(menu.date, 720))} · {formatMinutes(menu.start)} – {formatMinutes(menu.end)}</p>
             <Link
               href={`/admin/walk-in?court=${menu.courtId}&date=${menu.date}&times=${Array.from({ length: (menu.end - menu.start) / slotMin }, (_, i) => minutesToHHMM(menu.start + i * slotMin)).join(",")}`}
-              className="mt-4 block rounded-xl bg-ink px-4 py-3 text-center font-bold text-flood"
+              className="mt-4 block rounded-xl bg-ink px-4 py-3 text-center font-bold text-white"
             >
               Create walk-in / phone booking
             </Link>

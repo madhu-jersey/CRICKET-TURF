@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
-import { asc, eq } from "drizzle-orm";
+import { asc, desc } from "drizzle-orm";
 import { siteConfig, type SportKey } from "@/config/site";
 import { getDb, schema } from "@/db/client";
 import { listCourts, nextFreeSlots, startingPrices, getSettings } from "@/lib/booking/data";
-import { ButtonLink, buttonClass } from "@/components/ui/button";
-import { ArrowRightIcon, BoltIcon, BulbIcon, CallIcon, ChatIcon, CheckIcon, ChevronDownIcon, ClockIcon, CricketIcon, DropIcon, GiftIcon, MapIcon, ParkingIcon, SeatIcon, WashIcon } from "@/components/ui/icons";
+import { buttonClass } from "@/components/ui/button";
+import { ArrowRightIcon, BulbIcon, CallIcon, ChatIcon, CricketIcon, DropIcon, MapIcon, ParkingIcon, PlusIcon, SeatIcon, WashIcon } from "@/components/ui/icons";
 import { chipClass } from "@/components/booking/chips";
 import { JsonLd } from "@/components/site/json-ld";
 import { formatMinutes, istDateKey, timeToMinutes } from "@/lib/time";
@@ -13,7 +13,6 @@ import { inr } from "@/lib/utils";
 import { policySummary } from "@/lib/policy";
 import { getT } from "@/lib/lang-server";
 
-const AMENITY_ICON: Record<string, typeof CheckIcon> = { "LED floodlights": BulbIcon, "Free parking": ParkingIcon, "Drinking water": DropIcon, Washrooms: WashIcon, "Equipment on rent": CricketIcon, Seating: SeatIcon };
 const whatsappLink = (phone: string) => `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent("Hi, I'd like to book a slot.")}`;
 
 export const dynamic = "force-dynamic";
@@ -22,7 +21,7 @@ async function pricingTable() {
   const db = await getDb();
   const courts = await listCourts(db, { activeOnly: true });
   const rules = await db.select().from(schema.pricingRules).orderBy(asc(schema.pricingRules.startTime));
-  const out: { sport: SportKey; rows: { label: string; night: boolean; weekday?: number; weekend?: number }[] }[] = [];
+  const out: { sport: SportKey; rows: { hours: string; night: boolean; weekday?: number; weekend?: number }[] }[] = [];
   for (const sport of ["CRICKET", "PICKLEBALL"] as SportKey[]) {
     const court = courts.find((c) => c.sport === sport);
     if (!court) continue;
@@ -35,7 +34,7 @@ async function pricingTable() {
         const wkEnd = r.find((x) => x.dayType === "WEEKEND" && timeToMinutes(x.startTime) <= timeToMinutes(s) && timeToMinutes(s) < timeToMinutes(x.endTime));
         return {
           night: timeToMinutes(s) >= 18 * 60,
-          label: `${timeToMinutes(s) >= 18 * 60 ? "Night" : "Day"} · ${formatMinutes(timeToMinutes(s))} – ${formatMinutes(timeToMinutes(e) % 1440 || 1440).replace("12:00 AM", "Midnight")}`,
+          hours: `${formatMinutes(timeToMinutes(s))} – ${formatMinutes(timeToMinutes(e) % 1440 || 1440).replace("12:00 AM", "Midnight")}`.replace(/:00/g, ""),
           weekday: r.find((x) => x.dayType === "WEEKDAY" && x.startTime === s)?.pricePerSlot,
           weekend: wkEnd?.pricePerSlot,
         };
@@ -47,203 +46,189 @@ async function pricingTable() {
 
 export default async function HomePage() {
   const db = await getDb();
-  const [cricketFree, pickleFree, prices, table, featured, settings] = await Promise.all([
+  const [cricketFree, pickleFree, prices, table, photos, settings] = await Promise.all([
     nextFreeSlots("CRICKET", 6),
     nextFreeSlots("PICKLEBALL", 6),
     startingPrices(),
     pricingTable(),
-    db.select().from(schema.galleryImages).where(eq(schema.galleryImages.isFeatured, true)).orderBy(asc(schema.galleryImages.sortOrder)).limit(6),
+    db.select().from(schema.galleryImages).orderBy(desc(schema.galleryImages.isFeatured), asc(schema.galleryImages.sortOrder)).limit(12),
     getSettings(),
   ]);
   const todayKey = istDateKey(new Date());
   const advanceText = settings.advanceType === "FIXED" ? inr(settings.advanceValue) : `${settings.advanceValue}%`;
   const { t } = await getT();
-  const nightPrice = (sport: SportKey) => table.find((x) => x.sport === sport)?.rows.find((r) => r.night)?.weekday;
-  const h2 = "font-display text-2xl font-bold uppercase leading-tight";
+  // Photos already used large on this page are not repeated in the gallery.
+  const used: string[] = [siteConfig.images.hero, siteConfig.images.cricketCard, siteConfig.images.pickleballCard];
+  const gallery = photos.filter((g) => !used.includes(g.url)).slice(0, 6);
+  const free = ([["CRICKET", cricketFree], ["PICKLEBALL", pickleFree]] as const).map(([sport, f]) => ({
+    sport,
+    day: t(f.dateKey === todayKey ? "Free today" : "Free tomorrow"),
+    items: f.items.map(({ court, slot }) => ({ key: court.id + slot.startAt, label: slot.label, price: inr(slot.price), href: `/book?sport=${siteConfig.sports[sport].slug}&court=${court.id}&date=${f.dateKey}&time=${slot.time}` })),
+  }));
+  // One day for the whole card when both sports agree, otherwise each row says its own.
+  const sameDay = cricketFree.dateKey === pickleFree.dateKey;
+  const wrap = "mx-auto w-full max-w-6xl px-[18px] md:px-8";
+  const h2 = "font-display text-xl font-bold leading-snug md:text-3xl";
+  const textLink = "tap inline-flex min-h-11 shrink-0 items-center text-[15px] font-semibold text-brand hover:text-brand-deep";
+  const amenityIcons = [BulbIcon, ParkingIcon, DropIcon, WashIcon, CricketIcon, SeatIcon];
 
   return (
-    <>
+    <div className="flex flex-col gap-10 pb-8 pt-2 md:gap-20 md:pb-24 md:pt-4">
       <JsonLd address={settings.address} phone={settings.phone} />
-      {/* Hero */}
-      <section className="on-turf relative h-[22rem] overflow-hidden bg-turf text-white md:h-[26rem]">
-        <Image src={siteConfig.images.hero} alt="Floodlit ground at night" fill priority sizes="100vw" className="object-cover" />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-turf via-turf/75 to-turf/20" />
-        <div className="absolute inset-x-0 bottom-0 mx-auto flex max-w-5xl flex-col gap-3 px-4 pb-5 md:pb-8">
-          <p className="flex flex-wrap gap-1.5 text-xs font-semibold">
-            <span className="inline-flex items-center gap-1 rounded-full bg-mint px-2.5 py-1 text-mint-ink"><MapIcon className="size-3.5" /> {siteConfig.city}, {siteConfig.region}</span>
-            <span className="rounded-full bg-turf-2 px-2.5 py-1 tabular-nums">{t("Open daily")} · 6 AM – 11 PM</span>
-          </p>
-          <h1 className="font-display text-[2rem] font-extrabold uppercase leading-[1.12] text-balance md:text-[2.75rem]">
-            {siteConfig.name} — <span className="text-flood">{t("Play under floodlights")}</span>
-          </h1>
-          {settings.newCustomerDiscountPercent > 0 && (
-            <p className="flex items-center gap-2 text-sm font-semibold"><GiftIcon className="size-5 text-flood" /> {t("New player? {n}% off your first booking", { n: settings.newCustomerDiscountPercent })}</p>
-          )}
-          <ButtonLink href="/book" size="md" className="w-full sm:w-auto sm:self-start sm:px-8"><BoltIcon className="size-5" /> {t("Book a slot")}</ButtonLink>
-        </div>
-      </section>
 
-      <div className="mx-auto flex max-w-5xl flex-col gap-9 px-4 py-6">
-        {/* Sports */}
-        <section aria-labelledby="sports-heading" className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 id="sports-heading" className={h2}>{t("Choose your court")}</h2>
-            <span className="text-xs text-muted">{t("Book in under 60 sec")}</span>
-          </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            {([["CRICKET", cricketFree], ["PICKLEBALL", pickleFree]] as const).map(([sport, free]) => {
+      <div className={wrap + " grid gap-6 md:gap-8 lg:grid-cols-[1.45fr_1fr]"}>
+        <section className="relative isolate flex min-h-44 flex-col items-start justify-center overflow-hidden rounded-3xl px-5 py-6 text-white md:min-h-96 md:px-12 md:py-12 lg:row-span-2">
+          <Image src={siteConfig.images.hero} alt="Floodlit ground at night" fill priority sizes="(min-width: 1024px) 900px, 130vw" className="-z-10 object-cover" />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0b3fb5]/95 from-25% to-[#0b3fb5]/20" />
+          <h1 className="font-display max-w-60 text-[1.65rem] font-bold leading-tight text-balance md:max-w-md md:text-5xl md:leading-[1.12]">{t("Play tonight under the lights")}</h1>
+          <p className="mt-4 max-w-sm text-lg leading-relaxed max-md:hidden">{t("Box cricket and pickleball in Bhimavaram")}. {t("Floodlit courts, open every day from 6 AM to 11 PM.")}</p>
+          {settings.newCustomerDiscountPercent > 0 && (
+            <p className="mt-4 rounded-full bg-amber px-4 py-2 text-sm font-semibold leading-tight text-amber-ink md:mt-6 md:text-base">{t("{n}% off first booking", { n: settings.newCustomerDiscountPercent })}</p>
+          )}
+        </section>
+
+        <section aria-labelledby="sports-heading">
+          <h2 id="sports-heading" className="font-display text-lg font-bold leading-snug md:text-xl">{t("What do you want to play?")}</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {free.map(({ sport }) => {
               const s = siteConfig.sports[sport];
-              const cricket = sport === "CRICKET";
-              const night = nightPrice(sport);
               return (
-                <article key={sport} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-md">
-                  <div className="relative h-44">
-                    <Image src={cricket ? siteConfig.images.cricketCard : siteConfig.images.pickleballCard} alt={cricket ? "Batter playing a shot" : "Pickleball paddles and balls"} fill sizes="(min-width: 768px) 50vw, 100vw" className="object-cover" />
-                    <span className="absolute left-3 top-3 rounded-full bg-mint px-2.5 py-1 text-xs font-semibold text-mint-ink">{s.courtSize}</span>
-                  </div>
-                  <div className="flex flex-1 flex-col gap-3 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-display text-2xl font-bold leading-tight">{t(s.label)}</h3>
-                        <p className="mt-0.5 text-xs leading-relaxed text-muted">{s.blurb}</p>
-                      </div>
-                      <p className="shrink-0 text-right tabular-nums">
-                        <strong className="block font-semibold text-turf">{prices[sport] ? t("from {price}/hr", { price: inr(prices[sport]!) }) : "—"}</strong>
-                        {night && <span className="text-xs text-muted">{t("Night: {price}/hr", { price: inr(night) })}</span>}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="flex items-center gap-1.5 text-xs font-semibold text-muted"><span aria-hidden className="size-2 rounded-full bg-flood-dim" /> {t("Free right now")} · {t(free.dateKey === todayKey ? "today" : "tomorrow")}</p>
-                      {free.items.length === 0 ? (
-                        <p className="mt-2 text-sm text-muted">{t("Fully booked for now — check other dates.")}</p>
-                      ) : (
-                        <ul className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
-                          {free.items.map(({ court, slot }) => (
-                            <li key={slot.startAt}>
-                              <Link href={`/book?sport=${s.slug}&court=${court.id}&date=${free.dateKey}&time=${slot.time}`} className={chipClass("free") + " min-w-[84px]"}>
-                                <span className="text-[13px] font-semibold tabular-nums">{slot.label}</span>
-                                <span className="text-xs text-muted">{inr(slot.price)}</span>
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-line pt-3">
-                      {cricket ? (
-                        <span className="text-xs text-muted">{t("Advance: {amount}", { amount: advanceText })}</span>
-                      ) : (
-                        <Link href="/pass" className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-turf underline">{t("Monthly pass")} <ArrowRightIcon className="size-4" /></Link>
-                      )}
-                      <ButtonLink href={`/book?sport=${s.slug}`}>{t(cricket ? "Book cricket" : "Book pickleball")}</ButtonLink>
-                    </div>
-                  </div>
-                </article>
+                <Link key={sport} href={`/book?sport=${s.slug}`} className="tap group relative isolate flex h-40 flex-col justify-end overflow-hidden rounded-2xl p-3.5 text-white transition active:scale-[0.98] md:h-48">
+                  <Image src={sport === "CRICKET" ? siteConfig.images.cricketCard : siteConfig.images.pickleballCard} alt="" fill sizes="(min-width: 1024px) 320px, (min-width: 640px) 50vw, 70vw" className="-z-10 object-cover transition duration-300 group-hover:scale-105" />
+                  <span aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-[#0a1b3a]/90 to-transparent to-75%" />
+                  <span className="text-[17px] font-semibold leading-tight">{t(s.label)}</span>{" "}
+                  {prices[sport] && <span className="mt-0.5 text-[15px] font-medium">{t("from {price}/hr", { price: inr(prices[sport]!) })}</span>}
+                </Link>
               );
             })}
           </div>
         </section>
 
-        {/* Quick info */}
-        <section aria-labelledby="info-heading" className="flex flex-col gap-3 rounded-2xl bg-surface-mid p-4">
-          <h2 id="info-heading" className="font-display text-xl font-bold uppercase">{t("Venue quick info")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="flex items-center gap-3 rounded-xl bg-surface p-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint text-mint-ink"><ClockIcon className="size-5" /></span>
-              <p className="text-[13px] font-semibold">{t("Open daily")}<span className="block text-xs font-normal text-muted">6 AM – 11 PM</span></p>
+        <section aria-labelledby="free-heading" className="card p-[18px]">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="free-heading" className="font-display text-[17px] font-semibold">{sameDay ? free[0].day : t("Free right now")}</h2>
+            <Link href="/book" className={textLink + " -my-2"}>{t("See all times")}</Link>
+          </div>
+          {free.map(({ sport, day, items }) => (
+            <div key={sport} className="mt-3">
+              <h3 className="text-sm text-muted">{t(siteConfig.sports[sport].label)}{!sameDay && `, ${day}`}</h3>
+              {items.length ? (
+                <ul className="mt-1.5 grid grid-cols-3 gap-2">
+                  {items.slice(0, 3).map((x) => (
+                    <li key={x.key}>
+                      <Link href={x.href} className={chipClass("free")}>
+                        <span className="text-[15px] font-semibold">{x.label}</span>
+                        <span className="mt-0.5 text-xs font-medium text-muted">{x.price}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1">{t("Fully booked for now — check other dates.")}</p>
+              )}
             </div>
-            <a href={siteConfig.directionsUrl} target="_blank" rel="noopener noreferrer" className="tap flex items-center gap-3 rounded-xl bg-surface p-3 transition hover:bg-surface-low">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint text-mint-ink"><MapIcon className="size-5" /></span>
-              <span className="text-[13px] font-semibold">{settings.address}<span className="block text-xs font-normal text-turf underline">{t("Tap for Google Maps")}</span></span>
-            </a>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <a href={`tel:${settings.phone}`} className={buttonClass("outline", "md", "text-[13px]")}><CallIcon className="size-5 text-turf" /> {t("Call venue")}</a>
-            <a href={whatsappLink(settings.phone)} target="_blank" rel="noopener noreferrer" className={buttonClass("dark", "md", "text-[13px]")}><ChatIcon className="size-5" /> WhatsApp</a>
-          </div>
+          ))}
         </section>
+      </div>
 
-        {/* Gallery */}
-        <section aria-labelledby="gallery-heading" className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-3">
+      <section id="pricing" aria-labelledby="pricing-heading" className={wrap + " scroll-mt-20"}>
+        <h2 id="pricing-heading" className={h2}>{t("Pricing")}</h2>
+        <p className="mt-1 text-[15px] text-muted md:text-base">{t("Per hour. Pay {amount} online and the balance at the venue.", { amount: advanceText })}</p>
+        <div className="mt-4 grid gap-4 md:mt-6 md:grid-cols-2 md:gap-6">
+          {table.map((p) => (
+            <div key={p.sport} className="card px-[18px] pb-2 pt-[18px] md:px-7 md:pt-6">
+              <table className="w-full table-fixed text-left">
+                <caption className="pb-3 text-left text-[17px] font-semibold md:text-xl">{t(siteConfig.sports[p.sport].label)}</caption>
+                <thead>
+                  <tr className="text-sm text-muted">
+                    <th scope="col" className="w-[42%] pb-2 font-normal"><span className="sr-only">{t("Time")}</span></th>
+                    <th scope="col" className="pb-2 text-right font-normal">{t("Mon–Fri")}</th>
+                    <th scope="col" className="pb-2 text-right font-normal">{t("Sat–Sun")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {p.rows.map((r) => (
+                    <tr key={r.hours} className="border-t border-line">
+                      <th scope="row" className="py-3.5 font-medium">{t(r.night ? "Night" : "Day")}<span className="block text-[13px] font-normal text-muted">{r.hours}</span></th>
+                      <td className="py-3.5 text-right text-lg font-semibold md:text-xl">{r.weekday ? inr(r.weekday) : "–"}</td>
+                      <td className="py-3.5 text-right text-lg font-semibold md:text-xl">{r.weekend ? inr(r.weekend) : "–"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </div>
+        <Link href="/pass" className="tap group mt-4 flex items-center gap-4 rounded-2xl bg-surface-high p-[18px] transition hover:bg-mist md:mt-6 md:px-7">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-semibold">{t("Monthly pass")}</span>
+            <span className="block text-[15px] text-muted">{t("Play regularly? Get a pickleball monthly pass")}</span>
+          </span>
+          <ArrowRightIcon className="size-6 shrink-0 text-brand" />
+        </Link>
+      </section>
+
+      {gallery.length > 0 && (
+        <section aria-labelledby="gallery-heading">
+          <div className={wrap + " flex items-center justify-between gap-4"}>
             <h2 id="gallery-heading" className={h2}>{t("Ground gallery")}</h2>
-            <Link href="/gallery" className="flex min-h-11 items-center gap-1 text-[13px] font-semibold text-turf underline">{t("See all photos")} <ArrowRightIcon className="size-4" /></Link>
+            <Link href="/gallery" className={textLink}>{t("See all photos")}</Link>
           </div>
-          <ul className="no-scrollbar -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4">
-            {featured.map((g) => (
-              <li key={g.id} className="w-72 shrink-0 snap-start overflow-hidden rounded-2xl bg-surface-low">
-                <Link href="/gallery" className="block">
-                  <span className="relative block h-44"><Image src={g.url} alt="" fill sizes="288px" className="object-cover" /></span>
-                  <span className="block truncate p-2.5 text-xs text-muted">{g.alt}</span>
-                </Link>
+          <ul className="no-scrollbar mt-3 flex snap-x scroll-px-[18px] gap-3 overflow-x-auto px-[18px] md:mx-auto md:mt-5 md:grid md:max-w-6xl md:grid-cols-3 md:gap-5 md:px-8">
+            {gallery.map((g) => (
+              <li key={g.id} className="relative h-44 w-[68vw] shrink-0 snap-start overflow-hidden rounded-2xl md:h-60 md:w-auto">
+                <Image src={g.url} alt={g.alt} fill sizes="(min-width: 768px) 360px, 80vw" className="object-cover" />
               </li>
             ))}
           </ul>
         </section>
+      )}
 
-        {/* Pricing */}
-        <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-20">
-          <h2 id="pricing-heading" className={h2}>{t("Pricing")}</h2>
-          <p className="mt-1 text-sm text-muted">{t("Per hour. Pay {amount} online and the balance at the venue.", { amount: advanceText })}</p>
-          <div className="mt-3 grid gap-4 md:grid-cols-2">
-            {table.map((p) => (
-              <div key={p.sport} className="overflow-hidden rounded-2xl border border-line">
-                <table className="w-full text-left">
-                  <caption className="bg-turf px-4 py-2.5 text-left font-display text-lg font-bold uppercase text-white">{t(siteConfig.sports[p.sport].label)}</caption>
-                  <thead>
-                    <tr className="border-b border-line text-xs text-muted">
-                      <th scope="col" className="px-4 py-2 font-semibold">{t("Time")}</th>
-                      <th scope="col" className="px-2 py-2 text-right font-semibold">{t("Mon–Fri")}</th>
-                      <th scope="col" className="px-4 py-2 text-right font-semibold">{t("Sat–Sun")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {p.rows.map((r) => (
-                      <tr key={r.label} className="border-b border-surface-high last:border-0">
-                        <th scope="row" className="px-4 py-3 text-[13px] font-semibold">{r.label}</th>
-                        <td className="px-2 py-3 text-right font-semibold tabular-nums">{r.weekday ? inr(r.weekday) : "—"}</td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">{r.weekend ? inr(r.weekend) : "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+      <section aria-labelledby="amenities-heading" className={wrap}>
+        <h2 id="amenities-heading" className={h2}>{t("At the ground")}</h2>
+        <dl className="card mt-4 grid gap-x-10 gap-y-5 p-[18px] sm:grid-cols-2 md:mt-6 md:gap-y-8 md:p-8 lg:grid-cols-3">
+          {siteConfig.amenities.map((a, i) => {
+            const Icon = amenityIcons[i % amenityIcons.length];
+            return (
+              <div key={a.title} className="grid grid-cols-[auto_1fr] items-center gap-x-4">
+                <dt className="contents font-semibold">
+                  <span className="row-span-2 grid size-12 place-items-center rounded-full bg-surface-low text-brand"><Icon className="size-6" /></span>
+                  <span className="self-end font-semibold leading-tight">{a.title}</span>
+                </dt>
+                <dd className="col-start-2 self-start text-[15px] leading-snug text-muted">{a.text}</dd>
               </div>
-            ))}
+            );
+          })}
+        </dl>
+      </section>
+
+      <div className={wrap + " grid items-start gap-10 md:grid-cols-[1fr_1.35fr] md:gap-8"}>
+        <section aria-labelledby="find-heading">
+          <h2 id="find-heading" className={h2}>{t("Find us")}</h2>
+          <div className="card mt-4 p-[18px] md:mt-6 md:p-7">
+            <p className="leading-relaxed">{settings.address}</p>
+            <a href={siteConfig.directionsUrl} target="_blank" rel="noopener noreferrer" className={buttonClass("primary", "md", "mt-5 w-full")}><MapIcon className="size-5" /> {t("Get directions")}</a>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <a href={`tel:${settings.phone}`} className={buttonClass("outline", "md", "px-2")}><CallIcon className="size-5" /> {t("Call venue")}</a>
+              <a href={whatsappLink(settings.phone)} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "md", "px-2")}><ChatIcon className="size-5" /> WhatsApp</a>
+            </div>
           </div>
         </section>
-
-        {/* Amenities */}
-        <section aria-labelledby="amenities-heading" className="flex flex-col gap-3">
-          <h2 id="amenities-heading" className={h2}>{t("At the ground")}</h2>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {siteConfig.amenities.map((a) => {
-              const Icon = AMENITY_ICON[a.title] ?? CheckIcon;
-              return (
-                <li key={a.title} className="flex items-start gap-2.5 rounded-xl bg-surface-low p-3">
-                  <Icon className="size-6 shrink-0 text-turf" />
-                  <p className="text-[13px] font-semibold">{a.title}<span className="block text-xs font-normal text-muted">{a.text}</span></p>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        {/* FAQ */}
-        <section aria-labelledby="faq-heading" className="flex flex-col gap-3">
+        <section aria-labelledby="faq-heading">
           <h2 id="faq-heading" className={h2}>{t("Quick FAQ")}</h2>
-          <div className="flex flex-col gap-2">
+          <div className="card mt-4 px-[18px] md:mt-6 md:px-7">
             {siteConfig.faqs.map((f) => (
-              <details key={f.q} className="group rounded-xl bg-surface-low">
-                <summary className="tap flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-3.5 py-3 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
+              <details key={f.q} className="group border-b border-line last:border-0">
+                <summary className="tap flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 font-medium [&::-webkit-details-marker]:hidden">
                   {f.q}
-                  <ChevronDownIcon className="size-5 shrink-0 text-turf transition group-open:rotate-180" />
+                  <PlusIcon className="size-5 shrink-0 text-brand transition group-open:rotate-45" />
                 </summary>
-                <p className="px-3.5 pb-3.5 text-sm leading-relaxed text-muted">{f.a === "POLICY" ? `Yes. ${policySummary(settings)}` : f.a}</p>
+                <p className="pb-5 text-[15px] leading-relaxed text-muted">{f.a === "POLICY" ? `Yes. ${policySummary(settings)}` : f.a}</p>
               </details>
             ))}
           </div>
         </section>
       </div>
-    </>
+    </div>
   );
 }

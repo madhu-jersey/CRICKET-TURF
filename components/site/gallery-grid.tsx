@@ -46,14 +46,14 @@ export function GalleryGrid({ images }: { images: Img[] }) {
 
   return (
     <>
-      <div role="group" aria-label="Filter photos" className="no-scrollbar mt-8 flex gap-2 overflow-x-auto">
+      <div role="group" aria-label="Filter photos" className="no-scrollbar -mx-[18px] mt-6 flex gap-2 overflow-x-auto px-[18px]">
         {FILTERS.map((f) => (
           <button
             key={f.key}
             type="button"
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
-            className={cn("min-h-12 rounded-full border px-4 py-2 text-sm font-semibold transition", filter === f.key ? "border-turf bg-turf text-white" : "border-line bg-surface text-ink hover:border-turf")}
+            className={cn("min-h-11 shrink-0 rounded-full px-5 text-[15px] transition", filter === f.key ? "bg-brand font-semibold text-white" : "bg-surface font-medium text-muted hover:text-ink")}
           >
             {f.label}
           </button>
@@ -73,7 +73,7 @@ export function GalleryGrid({ images }: { images: Img[] }) {
                   width={800}
                   height={i % 3 === 0 ? 1000 : i % 3 === 1 ? 600 : 800}
                   sizes="(min-width: 768px) 33vw, 50vw"
-                  className="h-auto w-full object-cover transition duration-500 group-hover:scale-105"
+                  className="h-auto w-full object-cover"
                   style={{ aspectRatio: i % 3 === 0 ? "4/5" : i % 3 === 1 ? "4/3" : "1/1" }}
                 />
               </button>
@@ -90,7 +90,7 @@ export function GalleryGrid({ images }: { images: Img[] }) {
           lastFocus.current?.focus();
         }}
         onClick={(e) => e.target === e.currentTarget && setOpen(null)}
-        className="on-turf m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-chalk backdrop:bg-black/80"
+        className="on-dark m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-white backdrop:bg-black/80"
         onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchX.current === null) return;

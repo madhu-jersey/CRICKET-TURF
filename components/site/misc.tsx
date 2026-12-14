@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { buttonClass } from "@/components/ui/button";
-import { ArrowRightIcon, ChatIcon } from "@/components/ui/icons";
+import { ChatIcon } from "@/components/ui/icons";
 import { useSite, useT, whatsappLink } from "@/components/site/site-context";
 import { cn } from "@/lib/utils";
 
 export function DemoBanner() {
   return (
-    <div className="bg-flood px-4 py-1.5 text-center text-[13px] font-bold text-flood-ink">
+    <div className="bg-surface-mid px-4 py-1.5 text-center text-[13px] text-muted">
       Demo: payments and messages are simulated — no real money is charged.
     </div>
   );
@@ -29,13 +29,13 @@ export function MobileBookBar() {
   const { phone } = useSite();
   if (FLOW.includes(pathname) || pathname.startsWith("/booking") || pathname === "/my-bookings") return null;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 shadow-[0_-4px_16px_rgb(15_61_46/0.1)] md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 bg-gradient-to-t from-page from-60% to-transparent px-[18px] pb-[max(env(safe-area-inset-bottom),16px)] pt-8 md:hidden">
       <div className="flex gap-3">
-        <a href={whatsappLink(phone, "Hi, I'd like to book a slot.")} target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" className="tap grid size-12 shrink-0 place-items-center rounded-xl bg-turf text-white">
+        <a href={whatsappLink(phone, "Hi, I'd like to book a slot.")} target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" className="tap grid size-14 shrink-0 place-items-center rounded-full bg-surface text-brand shadow-[0_4px_16px_rgb(16_32_58/0.14)]">
           <ChatIcon className="size-6" />
         </a>
-        <Link href="/book" className={buttonClass("flood", "md", "flex-1")}>
-          {t("Book now")} <ArrowRightIcon className="size-5" />
+        <Link href="/book" className={buttonClass("primary", "lg", "flex-1 text-lg shadow-[0_10px_24px_rgb(22_96_240/0.33)]")}>
+          {t("Book a slot")}
         </Link>
       </div>
     </div>

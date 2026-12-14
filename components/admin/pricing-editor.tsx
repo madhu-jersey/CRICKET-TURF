@@ -127,7 +127,7 @@ export function PricingEditor({ courts, rules }: { courts: { id: string; name: s
                   <th scope="row" className="py-1 pr-2 text-left font-normal text-zinc-600">{formatMinutes(row.m)}</th>
                   {preview.map((p) => {
                     const v = p.prices[i].p;
-                    return <td key={p.d} className={cn("px-2 py-1 text-right tabular-nums", p.d === dayType && "bg-flood/25 font-bold", v === null && "text-red-600")}>{v === null ? "—" : inr(v)}</td>;
+                    return <td key={p.d} className={cn("px-2 py-1 text-right tabular-nums", p.d === dayType && "bg-surface-high font-bold", v === null && "text-red-600")}>{v === null ? "—" : inr(v)}</td>;
                   })}
                 </tr>
               ))}

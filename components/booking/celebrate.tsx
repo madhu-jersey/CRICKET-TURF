@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 
-const COLORS = ["#c6f432", "#0f3d2e", "#a9d51e", "#2f8465", "#ea580c"];
+const COLORS = ["#ff6b1a", "#3448ff", "#ffffff", "#ffbd59", "#5063ff"];
 
-/** One-shot confetti burst + animated tick for the "You're booked!" screen. Skipped for reduced motion. */
+/** One-shot confetti burst for the "You're booked!" screen. Skipped for reduced motion. */
 export function Celebrate() {
   const [pieces, setPieces] = useState<{ dx: number; dy: number; rot: number; delay: number; color: string; w: number; h: number; left: number }[]>([]);
   useEffect(() => {
@@ -43,18 +43,6 @@ export function Celebrate() {
           }
         />
       ))}
-    </div>
-  );
-}
-
-export function SuccessTick() {
-  return (
-    <div className="relative mx-auto size-20">
-      <span className="absolute inset-0 animate-ping rounded-full bg-flood/30 [animation-iteration-count:2] motion-reduce:hidden" />
-      <svg viewBox="0 0 52 52" className="relative size-20 animate-pop">
-        <circle cx="26" cy="26" r="24" fill="var(--color-flood)" />
-        <path d="M15 27l7 7 15-16" fill="none" stroke="var(--color-flood-ink)" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" style={{ strokeDasharray: 48, animation: "draw .5s .25s ease-out both" }} />
-      </svg>
     </div>
   );
 }

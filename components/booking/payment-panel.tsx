@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, buttonClass } from "@/components/ui/button";
-import { AlertIcon, ChatIcon, ClockIcon, LockIcon } from "@/components/ui/icons";
+import { ChatIcon, LockIcon } from "@/components/ui/icons";
 import { FlowBar } from "@/components/booking/flow-bar";
 import { useSite, useT, whatsappLink } from "@/components/site/site-context";
 import { api, ApiError, cn, inr } from "@/lib/utils";
@@ -48,12 +48,9 @@ export function HoldTimer({ until }: { until: string | null }) {
   const t = useT();
   const left = useCountdown(until);
   return (
-    <div role="timer" aria-live="off" className="flex items-center justify-between gap-3 rounded-xl bg-warn-soft px-3.5 py-3 text-sm font-semibold text-warn-ink">
-      <span className="flex items-center gap-2">
-        <ClockIcon className={cn("size-5", left < 120_000 && "animate-pulse motion-reduce:animate-none")} />
-        {t("Slot held for")}
-      </span>
-      <span className="text-xl font-bold tabular-nums" data-testid="hold-timer">
+    <div role="timer" aria-live="off" className="flex items-baseline justify-between gap-3 rounded-2xl bg-surface-mid px-5 py-4">
+      <span>{t("Slot held for")}</span>
+      <span className={cn("font-display text-2xl font-semibold tabular-nums", left < 120_000 && "text-ember")} data-testid="hold-timer">
         {mmss(left)}
       </span>
     </div>
@@ -144,7 +141,7 @@ export function PaymentPanel({ hold, onExpired, sticky = false, children }: { ho
         name: siteConfig.name,
         description: `Advance for ${hold.bookingCode}`,
         prefill: { name: hold.prefill.name, contact: hold.prefill.phone },
-        theme: { color: "#0f3d2e" },
+        theme: { color: "#ff6b1a" },
         handler: (r: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
           void verify({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }),
         modal: { ondismiss: () => setPhase((p) => (p === "verifying" || p === "failed" ? p : "closed")) },
@@ -178,9 +175,8 @@ export function PaymentPanel({ hold, onExpired, sticky = false, children }: { ho
 
   if (phase === "expired") {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-2xl bg-warn-soft px-4 py-8 text-center text-warn-ink" role="alert">
-        <ClockIcon className="size-10" />
-        <h2 className="font-display text-2xl font-bold uppercase">Time is up</h2>
+      <div className="flex flex-col items-start gap-3 rounded-lg bg-warn-soft p-6 text-warn-ink" role="alert">
+        <h2 className="font-display text-2xl font-semibold">Time is up</h2>
         <p className="text-sm leading-relaxed">
           The payment wasn&apos;t finished in time, so the slot is free again. If money was cut from your account, we&apos;ll confirm the booking or return the money automatically.
         </p>
@@ -193,16 +189,15 @@ export function PaymentPanel({ hold, onExpired, sticky = false, children }: { ho
   const retry = failed || phase === "closed";
   const button = (
     <Button className={sticky ? "flex-1" : "w-full"} onClick={pay} loading={busy || phase === "verifying"} data-testid={failed ? "retry-payment" : "pay-button"}>
-      {phase === "verifying" ? "Confirming your payment…" : retry ? `${t("Try again")} · ${inr(hold.advance)}` : (<><LockIcon className="size-5" /> {t("Pay {amount} advance", { amount: inr(hold.advance) })}</>)}
+      {phase === "verifying" ? "Confirming your payment…" : retry ? `${t("Try again")}, ${inr(hold.advance)}` : (<><LockIcon className="size-5" /> {t("Pay {amount} advance", { amount: inr(hold.advance) })}</>)}
     </Button>
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-7">
       {failed && (
-        <div role="alert" aria-labelledby="fail-title" className="flex flex-col items-center gap-2 rounded-2xl bg-warn-soft px-4 py-6 text-center text-warn-ink">
-          <AlertIcon className="size-10 text-warn" />
-          <h2 id="fail-title" className="font-display text-2xl font-bold uppercase leading-tight">{t("Payment failed")}</h2>
+        <div role="alert" aria-labelledby="fail-title" className="flex flex-col items-start gap-2 rounded-lg bg-danger-soft p-6 text-danger-ink">
+          <h2 id="fail-title" className="font-display text-2xl font-semibold leading-tight">{t("Payment failed")}</h2>
           <p className="text-sm">{message ?? "The payment did not go through."}</p>
           <p className="text-sm font-semibold">Don&apos;t worry — your slot is still held for you.</p>
           <p className="text-xs">If money was cut from your account, it comes back automatically in 5–7 days.</p>
@@ -210,26 +205,26 @@ export function PaymentPanel({ hold, onExpired, sticky = false, children }: { ho
       )}
       <HoldTimer until={hold.holdExpiresAt} />
       {phase === "closed" && (
-        <p className="rounded-xl bg-surface-low px-3.5 py-3 text-sm" role="status">You closed the payment page. Your slot is still held — tap the button to pay.</p>
+        <p className="rounded-lg bg-surface-low p-5" role="status">You closed the payment page. Your slot is still held — tap the button to pay.</p>
       )}
       {message && !failed && <p className="rounded-xl bg-danger-soft px-3.5 py-3 text-sm text-danger-ink" role="alert">{message}</p>}
       {children}
       {!sticky && button}
-      <p className="flex items-center justify-center gap-1.5 text-center text-[13px] text-muted">
-        <LockIcon className="size-4 text-turf" /> Safe payment by Razorpay · UPI, cards, net banking
+      <p className="text-[13px] text-muted">
+        Safe payment by Razorpay. UPI, cards or net banking.
       </p>
       {failed && (
-        <a href={whatsappLink(venuePhone, `Hi, my payment for booking ${hold.bookingCode} failed. Please help.`)} target="_blank" rel="noopener noreferrer" className="tap flex min-h-11 items-center justify-center gap-2 text-[13px] font-semibold text-turf underline">
+        <a href={whatsappLink(venuePhone, `Hi, my payment for booking ${hold.bookingCode} failed. Please help.`)} target="_blank" rel="noopener noreferrer" className="tap flex min-h-11 items-center gap-2 font-medium underline underline-offset-4">
           <ChatIcon className="size-5" /> {t("Need help? WhatsApp the venue")}
         </a>
       )}
       {sticky && <FlowBar>{button}</FlowBar>}
 
       {mockOpen && order && (
-        <div className="fixed inset-0 z-[60] grid place-items-end bg-turf/60 sm:place-items-center" role="dialog" aria-modal="true" aria-labelledby="mock-title">
-          <div className="w-full max-w-sm animate-[sheet_.35s_cubic-bezier(.2,.9,.3,1)_both] rounded-t-3xl bg-surface p-6 pb-[max(env(safe-area-inset-bottom),24px)] text-ink shadow-2xl sm:rounded-3xl">
-            <p className="text-xs font-bold uppercase tracking-widest text-muted">Test payment page (demo)</p>
-            <h2 id="mock-title" className="mt-1 font-display text-3xl font-extrabold uppercase">Pay {inr(order.amountPaise / 100)}</h2>
+        <div className="fixed inset-0 z-[60] grid place-items-end bg-[#0a1b3a]/60 sm:place-items-center" role="dialog" aria-modal="true" aria-labelledby="mock-title">
+          <div className="w-full max-w-sm animate-[sheet_.35s_cubic-bezier(.2,.9,.3,1)_both] rounded-t-2xl bg-surface p-6 pb-[max(env(safe-area-inset-bottom),24px)] text-ink shadow-2xl sm:rounded-2xl">
+            <p className="text-[13px] text-muted">Test payment page (demo)</p>
+            <h2 id="mock-title" className="mt-1 font-display text-3xl font-semibold">Pay {inr(order.amountPaise / 100)}</h2>
             <p className="mt-2 text-sm text-muted">
               In the real site, the customer pays by UPI or card here. In the demo, choose what happens. Order <span className="font-mono text-xs">{order.orderId}</span>
             </p>

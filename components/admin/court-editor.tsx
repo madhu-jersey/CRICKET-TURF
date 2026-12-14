@@ -41,7 +41,7 @@ export function CourtEditor({ court, hours: initial }: { court: { id: string; na
     <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold uppercase">{court.name}</h2>
+          <h2 className="font-display text-2xl font-semibold">{court.name}</h2>
           <p className="text-xs text-zinc-500">{court.sport.toLowerCase()}</p>
         </div>
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">

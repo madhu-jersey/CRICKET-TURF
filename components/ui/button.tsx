@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-type Variant = "flood" | "ghost" | "outline" | "dark" | "danger" | "light";
+type Variant = "primary" | "ghost" | "outline" | "dark" | "danger" | "light";
 type Size = "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  flood: "bg-flood text-flood-ink hover:bg-flood-dim shadow-glow disabled:shadow-none",
-  ghost: "bg-transparent text-turf hover:bg-surface-low",
-  outline: "border border-line bg-surface text-ink hover:border-turf hover:bg-surface-low",
-  dark: "bg-turf text-white hover:bg-turf-2",
-  danger: "bg-ember text-white hover:bg-[#93000a]",
-  light: "border border-line bg-white text-ink hover:border-turf",
+  primary: "bg-brand text-brand-ink hover:bg-brand-deep",
+  ghost: "bg-transparent text-ink hover:bg-surface-low",
+  outline: "border border-line bg-surface text-ink hover:border-coal hover:bg-surface-low",
+  dark: "bg-coal text-white hover:bg-coal-2",
+  danger: "bg-ember text-surface hover:bg-danger-ink",
+  light: "border border-line bg-surface text-ink hover:border-coal",
 };
 const sizes: Record<Size, string> = {
   // 44 px tall on phones (finger), 36 px from md up. [SEC-42][SEC-63]
@@ -19,9 +19,9 @@ const sizes: Record<Size, string> = {
   lg: "h-14 px-7 text-base",
 };
 
-export function buttonClass(variant: Variant = "flood", size: Size = "md", extra?: string) {
+export function buttonClass(variant: Variant = "primary", size: Size = "md", extra?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-[background,color,border,transform] duration-[120ms] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 select-none whitespace-nowrap [&_svg]:shrink-0",
+    "inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-[background,color,border,transform] duration-[120ms] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 select-none whitespace-nowrap [&_svg]:shrink-0",
     variants[variant],
     sizes[size],
     extra,

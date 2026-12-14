@@ -126,7 +126,7 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
                   aria-pressed={sel}
                   data-time={s.time}
                   onClick={() => toggle(s)}
-                  className={cn("h-14 w-full rounded-lg border text-xs", sel ? "border-ink bg-ink text-flood" : s.state === "AVAILABLE" ? "border-zinc-300 hover:border-ink" : "border-transparent bg-zinc-100 text-zinc-400")}
+                  className={cn("h-14 w-full rounded-lg border text-xs", sel ? "border-ink bg-ink text-white" : s.state === "AVAILABLE" ? "border-zinc-300 hover:border-ink" : "border-transparent bg-zinc-100 text-zinc-400")}
                 >
                   <span className="block font-bold">{s.label}</span>
                   {s.state === "AVAILABLE" ? inr(s.price) : s.state.toLowerCase()}

@@ -10,30 +10,23 @@ import { cn } from "@/lib/utils";
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <Link href="/" className={cn("group flex min-w-0 items-center gap-2", className)} aria-label={`${siteConfig.name} home`}>
-      <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-flood">
-        <span className="flex gap-[3px]">
-          <span className="h-4 w-[3px] rounded bg-turf" />
-          <span className="h-4 w-[3px] rounded bg-turf" />
-          <span className="h-4 w-[3px] rounded bg-turf" />
-        </span>
-      </span>
-      <span className="font-display text-lg font-extrabold uppercase leading-none tracking-wide text-white sm:text-xl">
-        Boundary<span className="text-flood">Box</span>
-        <span className="block text-[11px] font-semibold tracking-[0.32em] text-mist">Arena</span>
+    <Link href="/" className={cn("flex min-h-11 min-w-0 items-center gap-2.5", className)} aria-label={`${siteConfig.name} home`}>
+      <span className="min-w-0">
+        <span className="block text-[13px] leading-snug text-muted">{siteConfig.city}</span>
+        <span className="font-display block truncate text-lg font-bold leading-tight text-ink sm:text-xl">{siteConfig.name}</span>
       </span>
     </Link>
   );
 }
 
-/** Green bar with a back arrow, a title and the language switch; used on every task screen. */
+/** Plain bar with a back arrow, a title and the language switch; used on every task screen. */
 export function TaskHeader({ title, onBack, backLabel, children }: { title: string; onBack?: () => void; backLabel?: string; children?: React.ReactNode }) {
   const t = useT();
-  const back = "tap grid size-11 shrink-0 place-items-center rounded-full bg-turf-2 text-white transition hover:bg-pitch-600";
+  const back = "tap -ml-2.5 grid size-11 shrink-0 place-items-center rounded-lg text-ink transition hover:bg-surface-mid";
   return (
-    <header className="on-turf sticky top-0 z-40 bg-turf text-white">
-      <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-3">
-        <div className="flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-40 bg-page">
+      <div className="mx-auto max-w-2xl px-[18px] pt-2">
+        <div className="flex items-center gap-1">
           {onBack ? (
             <button type="button" onClick={onBack} className={back} aria-label={backLabel ?? t("Back")}>
               <ArrowLeftIcon className="size-5" />
@@ -43,7 +36,7 @@ export function TaskHeader({ title, onBack, backLabel, children }: { title: stri
               <ArrowLeftIcon className="size-5" />
             </Link>
           )}
-          <h1 className="text-center font-display text-xl font-bold uppercase leading-tight">{title}</h1>
+          <h1 className="font-display mr-auto text-lg font-semibold leading-tight">{title}</h1>
           <LangToggle />
         </div>
         {children}
@@ -52,27 +45,27 @@ export function TaskHeader({ title, onBack, backLabel, children }: { title: stri
   );
 }
 
-const TASK_TITLES: Record<string, string> = { "/my-bookings": "My bookings", "/pass": "Pickleball monthly pass" };
+const TASK_TITLES: Record<string, string> = { "/my-bookings": "My bookings", "/pass": "Monthly pass" };
 
 export function SiteHeader() {
   const pathname = usePathname();
   const t = useT();
   if (pathname === "/book") return null; // the booking form draws its own header with the 3 steps
   if (TASK_TITLES[pathname]) return <TaskHeader title={t(TASK_TITLES[pathname])} />;
-  const link = "hidden rounded-xl px-3 py-2 text-sm font-semibold text-mist transition hover:text-white md:block";
+  const link = "tap flex min-h-11 items-center rounded-full px-3.5 text-[15px] font-medium text-ink transition hover:bg-surface-mid";
   return (
-    <header className="on-turf sticky top-0 z-40 bg-turf">
-      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-2 px-4">
+    <header className="sticky top-0 z-40 bg-page">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-[18px] md:px-8 md:h-[4.5rem]">
         <Logo />
-        <nav aria-label="Main" className="flex items-center gap-2">
-          <Link href="/#pricing" className={link}>{t("Pricing")}</Link>
-          <Link href="/gallery" className={link}>{t("Gallery")}</Link>
-          <Link href="/my-bookings" className="tap inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-turf-2 px-3 text-[13px] font-semibold text-white transition hover:bg-pitch-600" aria-label={t("My bookings")}>
-            <TicketIcon className="size-5" />
+        <nav aria-label="Main" className="flex shrink-0 items-center gap-1">
+          <Link href="/#pricing" className={cn(link, "max-md:hidden")}>{t("Pricing")}</Link>
+          <Link href="/gallery" className={cn(link, "max-md:hidden")}>{t("Gallery")}</Link>
+          <Link href="/my-bookings" className={cn(link, "max-sm:px-2.5")} aria-label={t("My bookings")}>
+            <TicketIcon className="size-[22px] sm:hidden" />
             <span className="max-sm:hidden">{t("My bookings")}</span>
           </Link>
           <LangToggle />
-          <Link href="/book" className={buttonClass("flood", "sm", "px-4 max-md:hidden md:min-h-11")}>{t("Book now")}</Link>
+          <Link href="/book" className={buttonClass("primary", "sm", "ml-3 px-5 max-md:hidden md:min-h-11")}>{t("Book a slot")}</Link>
         </nav>
       </div>
     </header>
