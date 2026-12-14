@@ -133,7 +133,7 @@ export async function seedDatabase(db: DB, now = new Date()) {
     if (dayOfWeek(key) === 1) blocks.push({ courtId: courts[0].id, startAt: istToUtc(key, "06:00"), endAt: istToUtc(key, "08:00"), reason: "MAINTENANCE", note: "Weekly turf grooming", recurrenceGroupId: recurId });
   }
   const tDay = addDays(today, 3);
-  blocks.push({ courtId: courts[1].id, startAt: istToUtc(tDay, "18:00"), endAt: istToUtc(tDay, "21:00"), reason: "TOURNAMENT", note: "Bhimavaram Pickleball Open — qualifiers" });
+  blocks.push({ courtId: courts[1].id, startAt: istToUtc(tDay, "18:00"), endAt: istToUtc(tDay, "21:00"), reason: "TOURNAMENT", note: "Tanuku Pickleball Open — qualifiers" });
   blocks.push({ courtId: courts[2].id, startAt: istToUtc(addDays(today, 5), "07:00"), endAt: istToUtc(addDays(today, 5), "09:00"), reason: "PRIVATE_EVENT", note: "Corporate session" });
   await db.insert(schema.blockedSlots).values(blocks.map((b) => ({ ...b, createdBy: "owner@demo.com" })));
 

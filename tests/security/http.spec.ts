@@ -315,8 +315,8 @@ test("SEC-40 changing the policy settings changes every page that shows it", asy
     cancelCutoffHours: "0", refundCutoffHours: "2", refundPercentBeforeCutoff: "100", refundPercentAfterCutoff: "0",
     maxActiveBookingsPerPhone: "2", maxBookingsPerPhonePerDay: "4", noShowBlockThreshold: "3",
     otpDailyCapNew: "200", otpDailyCapReturning: "300", otpSendPerIpHour: "30", otpVerifyPerIpHour: "60", bookingPerIpHour: "60", cancelPerIpHour: "30",
-    ownerAlertPhone: "9000000000", businessName: "Boundary Box Arena", address: "Near Bypass Road, Bhimavaram, Andhra Pradesh 534201",
-    mapLink: "https://maps.google.com/?q=16.5449,81.5212", phone: "9000000000",
+    ownerAlertPhone: "9000000000", businessName: "Boundary Box Arena", address: "Near Bypass Road, Tanuku, Andhra Pradesh 534211",
+    mapLink: "https://maps.google.com/?q=16.7566,81.677", phone: "9000000000",
   };
   const put = (data: object) => owner.put("/api/admin/settings", { data, headers: { "x-csrf-token": csrf } });
   expect((await put({ ...base, refundCutoffHours: "5", refundPercentAfterCutoff: "25" })).status()).toBe(200);

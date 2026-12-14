@@ -83,7 +83,7 @@ export default async function HomePage() {
           <Image src={siteConfig.images.hero} alt="Floodlit ground at night" fill priority sizes="(min-width: 1024px) 900px, 130vw" className="-z-10 object-cover" />
           <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-[#0b3fb5]/95 from-25% to-[#0b3fb5]/20" />
           <h1 className="font-display max-w-60 text-[1.65rem] font-bold leading-tight text-balance md:max-w-md md:text-5xl md:leading-[1.12]">{t("Play tonight under the lights")}</h1>
-          <p className="mt-4 max-w-sm text-lg leading-relaxed max-md:hidden">{t("Box cricket and pickleball in Bhimavaram")}. {t("Floodlit courts, open every day from 6 AM to 11 PM.")}</p>
+          <p className="mt-4 max-w-sm text-lg leading-relaxed max-md:hidden">{t("Box cricket and pickleball in Tanuku")}. {t("Floodlit courts, open every day from 6 AM to 11 PM.")}</p>
           {settings.newCustomerDiscountPercent > 0 && (
             <p className="mt-4 rounded-full bg-amber px-4 py-2 text-sm font-semibold leading-tight text-amber-ink md:mt-6 md:text-base">{t("{n}% off first booking", { n: settings.newCustomerDiscountPercent })}</p>
           )}
