@@ -19,7 +19,7 @@ export const TE: Record<string, string> = {
   "What do you want to play?": "ఏ ఆట ఆడతారు?",
   "{n}% off first booking": "మొదటి బుకింగ్‌పై {n}% తగ్గింపు",
   "See all times": "అన్ని సమయాలు",
-  "Box cricket and pickleball in Bhimavaram": "భీమవరంలో బాక్స్ క్రికెట్, పికెల్‌బాల్",
+  "Box cricket and pickleball in Tanuku": "తణుకులో బాక్స్ క్రికెట్, పికెల్‌బాల్",
   "Floodlit courts, open every day from 6 AM to 11 PM.": "ఫ్లడ్‌లైట్ల కోర్ట్‌లు. ప్రతిరోజూ ఉదయం 6 నుండి రాత్రి 11 వరకు.",
   "Free today": "ఈరోజు ఖాళీ",
   "Free tomorrow": "రేపు ఖాళీ",
