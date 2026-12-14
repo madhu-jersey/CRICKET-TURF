@@ -1199,7 +1199,7 @@ If the row is missing, `lib/booking/data.ts › getSettings()` returns the same 
 |---|---|
 | Demo banner on the public site (`components/site/misc.tsx › DemoBanner`) | No banner |
 | Mock payment and mock OTP allowed even in production | Mock payment/OTP throw a provider error in production |
-| Demo login hint on `/admin/login` | No hint |
+| Demo login hint on `/admin/login`, on `localhost` only (a hosted demo has its own owner login) | No hint |
 | Startup checks skipped | Startup checks enforced in production |
 | Admin 2FA off by default | Admin 2FA on by default in production |
 
@@ -1264,14 +1264,14 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 
 | Suite | File(s) | Tests |
 |---|---|---|
-| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 13 | 68 |
+| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 13, `local-host.test.ts` 12 | 80 |
 | Integration | `booking.test.ts` | 26 |
 | Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 12, `hardening-p3.test.ts` 5 | 87 |
 | Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **192** (181 pass + 11 skipped on PGlite; 192/192 on real Postgres) |
+| **Vitest total** | | **204** (193 pass + 11 skipped on PGlite; 204/204 on real Postgres) |
 | E2E | `booking.spec.ts` 5, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 17 desktop, 16 mobile |
-| HTTP security | `http.spec.ts` | 20 (desktop only) |
-| **Playwright total** | 37 tests × 2 projects | **53 pass, 21 skipped** (desktop-only on mobile) |
+| HTTP security | `http.spec.ts` | 21 (desktop only) |
+| **Playwright total** | 38 tests × 2 projects | **54 pass, 22 skipped** (desktop-only on mobile) |
 
 ### CI (`.github/workflows/security.yml`)
 
