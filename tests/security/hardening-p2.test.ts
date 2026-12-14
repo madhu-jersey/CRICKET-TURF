@@ -17,6 +17,7 @@ import { getBookingByCode, listCourts } from "@/lib/booking/data";
 import { MIGRATIONS, missingMigrations } from "@/db/migration-list";
 import { migrationProblems, runStartupChecks, configWarnings } from "@/lib/startup-checks";
 import { createOwner, recoverAdmin, removeDemoAdmins, ToolError } from "@/lib/admin/tools";
+import { alertOwner } from "@/lib/alerts";
 import { buildEvent, reportError, scrub } from "@/lib/error-report";
 import { GET as health } from "@/app/api/health/route";
 
@@ -136,6 +137,11 @@ describe("SEC-53 owner account tools", () => {
 });
 
 describe("SEC-54 money alerts", () => {
+  it("an owner alert is tracked as background work, so it is always finished before the function stops", async () => {
+    alertOwner("test_tracked", "tracked alert");
+    expect(await alerts("tracked alert")).toHaveLength(1);
+  });
+
   async function hold(time: string) {
     return createOnlineHold({ courtId: cricketId, date: DATE, times: [time], name: "Alert Test", whatsappOptIn: false, idempotencyKey: `p2-${++n}`, phone: `+9198765${String(54000 + n)}`, deviceId: `dev-p2-${n}` });
   }

@@ -102,7 +102,7 @@ async function setPassword(admin: AdminUser, newPassword: string, actor: string,
     .where(eq(schema.adminUsers.id, admin.id));
   await revokeSessions(admin.id, opts.keepSessionId);
   await audit(db, { actor, action, entity: "AdminUser", entityId: admin.id, after: { email: admin.email, mustChange: !!opts.mustChange } });
-  void alertOwner(`password_${admin.id}_${now.getTime()}`, `Password ${action === "admin.password_reset_by_owner" ? "reset by the owner" : "changed"} for ${admin.email}. If this wasn't expected, check the audit log.`, now);
+  alertOwner(`password_${admin.id}_${now.getTime()}`, `Password ${action === "admin.password_reset_by_owner" ? "reset by the owner" : "changed"} for ${admin.email}. If this wasn't expected, check the audit log.`, now);
 }
 
 /** Logged-in change: current password required; other sessions are signed out. */
@@ -265,7 +265,7 @@ export async function verifyRecoveryLogin(challengeId: string, input: string, no
   if (!admin || !admin.isActive) throw invalid;
   const left = await recoveryCodesLeft(admin.id);
   await audit(db, { actor: admin.email, action: "admin.recovery_code_used", entity: "AdminUser", entityId: admin.id, after: { left, ip: rec.ip } });
-  void alertOwner(
+  alertOwner(
     `recovery_${admin.id}_${now.getTime()}`,
     `A recovery code was used to sign in as ${admin.email} (${left} left). If this wasn't expected, disable the account and check the audit log.`,
     now,

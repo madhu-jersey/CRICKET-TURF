@@ -69,10 +69,10 @@ export async function sendOtp(phone: string, ip: string, now = new Date()): Prom
   const used = await getCounterStore().incr(otpCapKey(pool, now), new Date(now.getTime() + TWO_DAYS_MS));
   const label = pool === "new" ? "new-number" : "returning-customer";
   if (used >= Math.ceil(cap * 0.8) && used < cap) {
-    void alertOwner(`otp_cap_${pool}_80`, `${label} OTP codes at 80% of today's limit (${used}/${cap}). Check for spam; you can raise today's limit in Settings.`, now);
+    alertOwner(`otp_cap_${pool}_80`, `${label} OTP codes at 80% of today's limit (${used}/${cap}). Check for spam; you can raise today's limit in Settings.`, now);
   }
   if (used >= cap) {
-    void alertOwner(`otp_cap_${pool}_100`, `${label} OTP limit reached (${cap}) — those codes are paused until midnight. Raise today's limit in Settings if this is real demand.`, now);
+    alertOwner(`otp_cap_${pool}_100`, `${label} OTP limit reached (${cap}) — those codes are paused until midnight. Raise today's limit in Settings if this is real demand.`, now);
   }
   if (used > cap) {
     throw new AppError("RATE_LIMITED", "We can't send codes right now. Please call the venue to book.");

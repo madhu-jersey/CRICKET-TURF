@@ -394,7 +394,7 @@ export async function confirmPayment(
   const code = result.booking.bookingCode;
   if (result.outcome === "AMOUNT_MISMATCH") {
     // Money arrived that doesn't match the order: always worth a look (every occurrence). [SEC-54]
-    void alertOwner(
+    alertOwner(
       `amount_mismatch_${result.payment.id}_${now.getTime()}`,
       `Payment amount mismatch on booking ${code}: expected ${formatINR(result.payment.amount)}, Razorpay reported ${formatINR(Math.round((input.amountPaise ?? 0) / 100))}. The booking was NOT confirmed. Check the Razorpay dashboard.`,
       now,
@@ -464,7 +464,7 @@ async function noteBadWebhookSignature(now = new Date()) {
     const hour = Math.floor(now.getTime() / 3_600_000) * 3_600_000;
     const n = await getCounterStore().incr(`webhook-badsig:${hour}`, new Date(hour + 3_600_000));
     if (n > BAD_WEBHOOK_ALERT_AFTER) {
-      void alertOwner(`webhook_badsig_${hour}`, `More than ${BAD_WEBHOOK_ALERT_AFTER} Razorpay webhooks with a bad signature this hour (${n} so far). Check RAZORPAY_WEBHOOK_SECRET matches the Razorpay dashboard; paid bookings may not be confirming.`, now);
+      alertOwner(`webhook_badsig_${hour}`, `More than ${BAD_WEBHOOK_ALERT_AFTER} Razorpay webhooks with a bad signature this hour (${n} so far). Check RAZORPAY_WEBHOOK_SECRET matches the Razorpay dashboard; paid bookings may not be confirming.`, now);
     }
   } catch (e) {
     console.warn("[webhook] could not count bad signature", e);
@@ -636,7 +636,7 @@ async function recordPendingRefund(bookingId: string, amount: number, actor: str
     .returning({ code: schema.bookings.bookingCode });
   await audit(db, { actor, action: "booking.refund_failed", entity: "Booking", entityId: bookingId, after: { amount, error } });
   console.warn(`[refund] ${formatINR(amount)} for ${b?.code ?? bookingId} failed: ${error}`);
-  void alertOwner(`refund_failed_${bookingId}`, `Refund of ${formatINR(amount)} for booking ${b?.code ?? ""} failed. It is retried automatically every 15 minutes; check the payment dashboard if this repeats.`, now);
+  alertOwner(`refund_failed_${bookingId}`, `Refund of ${formatINR(amount)} for booking ${b?.code ?? ""} failed. It is retried automatically every 15 minutes; check the payment dashboard if this repeats.`, now);
 }
 
 /** Booking-side bookkeeping once `amount` has really gone back to the customer. */
@@ -737,7 +737,7 @@ export async function retryPendingRefunds(now = new Date()) {
         .returning({ code: schema.bookings.bookingCode });
       if (gaveUp) {
         await audit(db, { actor: "system:refund-retry", action: "booking.refund_needs_manual", entity: "Booking", entityId: row.id, after: { pending: row.pending, attempts: row.attempts } });
-        void alertOwner(
+        alertOwner(
           `refund_manual_${row.id}`,
           `Refund of ${formatINR(row.pending)} for booking ${gaveUp.code} could not be completed automatically (${row.attempts} attempts). Refund it from the Razorpay dashboard, then press "Mark refunded" under Refunds needing attention on the Overview page.`,
           now,
@@ -765,7 +765,7 @@ export async function retryPendingRefunds(now = new Date()) {
         .set({ refundPendingAmount: sql`${schema.bookings.refundPendingAmount} + ${left}`, refundAttempts: sql`${schema.bookings.refundAttempts} + 1` })
         .where(eq(schema.bookings.id, row.id));
       console.warn(`[refund] retry for ${claimed.code} failed: ${r.error}`);
-      void alertOwner(`refund_failed_${row.id}`, `Refund of ${formatINR(left)} for booking ${claimed.code} is still failing. Check the payment dashboard.`, now);
+      alertOwner(`refund_failed_${row.id}`, `Refund of ${formatINR(left)} for booking ${claimed.code} is still failing. Check the payment dashboard.`, now);
     } else {
       await db.update(schema.bookings).set({ refundPendingSince: null, refundAttempts: 0 }).where(and(eq(schema.bookings.id, row.id), eq(schema.bookings.refundPendingAmount, 0)));
     }
