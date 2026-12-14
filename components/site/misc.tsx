@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { buttonClass } from "@/components/ui/button";
+import { ArrowRightIcon, ChatIcon } from "@/components/ui/icons";
+import { useSite, useT, whatsappLink } from "@/components/site/site-context";
 import { cn } from "@/lib/utils";
 
 export function DemoBanner() {
@@ -14,18 +16,26 @@ export function DemoBanner() {
   );
 }
 
-/** Sticky thumb-zone "Book Now" bar on mobile, hidden on the booking flow itself. */
+const FLOW = ["/book", "/pass"];
+/** Hides the site footer on the booking and pass screens, which have their own bottom bar. */
+export function HideOnFlow({ children }: { children: React.ReactNode }) {
+  return FLOW.includes(usePathname()) ? null : children;
+}
+
+/** Sticky thumb-zone bar on mobile: WhatsApp + Book now. Hidden where the page has its own main action. */
 export function MobileBookBar() {
   const pathname = usePathname();
-  if (pathname.startsWith("/book") || pathname.startsWith("/booking")) return null;
+  const t = useT();
+  const { phone } = useSite();
+  if (FLOW.includes(pathname) || pathname.startsWith("/booking") || pathname === "/my-bookings") return null;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-pitch-950/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 shadow-[0_-4px_16px_rgb(15_61_46/0.1)] md:hidden">
       <div className="flex gap-3">
-        <Link href="/book?sport=cricket" className={buttonClass("flood", "md", "flex-1")}>
-          Book cricket
-        </Link>
-        <Link href="/book?sport=pickleball" className={buttonClass("outline", "md", "flex-1")}>
-          Pickleball
+        <a href={whatsappLink(phone, "Hi, I'd like to book a slot.")} target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp" className="tap grid size-12 shrink-0 place-items-center rounded-xl bg-turf text-white">
+          <ChatIcon className="size-6" />
+        </a>
+        <Link href="/book" className={buttonClass("flood", "md", "flex-1")}>
+          {t("Book now")} <ArrowRightIcon className="size-5" />
         </Link>
       </div>
     </div>

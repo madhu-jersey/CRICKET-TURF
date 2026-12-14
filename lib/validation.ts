@@ -56,6 +56,8 @@ export const createBookingSchema = z.object({
   name: nameSchema,
   whatsappOptIn: z.boolean(),
   acceptTerms: z.literal(true, { message: "Please accept the terms" }),
+  players: z.number().int().min(1).max(99).optional(),
+  teamName: z.string().max(40).transform(sanitizeText).optional(),
   idempotencyKey: z.string().min(8).max(100),
 });
 

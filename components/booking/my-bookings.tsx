@@ -2,18 +2,65 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink, buttonClass } from "@/components/ui/button";
+import { CricketIcon, PaddleIcon, TicketIcon } from "@/components/ui/icons";
+import { useSite, useT, whatsappLink } from "@/components/site/site-context";
 import { Alert, FieldError, Input, Label } from "@/components/ui/field";
 import { OtpVerify } from "@/components/booking/otp-verify";
-import { api, ApiError, inr } from "@/lib/utils";
+import { api, ApiError, cn, inr } from "@/lib/utils";
 import { siteConfig, type SportKey } from "@/config/site";
 
-type Row = { bookingCode: string; startAt: string; endAt: string; status: string; totalAmount: number; courtName: string; sport: SportKey };
+type Row = { bookingCode: string; startAt: string; endAt: string; status: string; totalAmount: number; advanceAmount: number; balanceAmount: number; balancePaidAt: string | null; refundAmount: number; courtId: string; courtName: string; sport: SportKey };
 
-const fmt = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const fmtDay = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", weekday: "short", day: "numeric", month: "short" });
+const fmtTime = new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit", hour12: true });
+const time = (iso: string) => fmtTime.format(new Date(iso)).toUpperCase();
+const PILL: Record<string, string> = { CONFIRMED: "bg-flood text-flood-ink", PENDING_PAYMENT: "bg-warn-soft text-warn-ink", CANCELLED: "bg-danger-soft text-danger-ink", REFUNDED: "bg-mint text-mint-ink" };
 const LABEL: Record<string, string> = { PENDING_PAYMENT: "Awaiting payment", CONFIRMED: "Confirmed", COMPLETED: "Completed", EXPIRED: "Expired", CANCELLED: "Cancelled", REFUNDED: "Refunded", NO_SHOW: "No-show" };
 
+function BookingCard({ r, live }: { r: Row; live: boolean }) {
+  const t = useT();
+  const { phone } = useSite();
+  const Icon = r.sport === "CRICKET" ? CricketIcon : PaddleIcon;
+  const pending = r.status === "PENDING_PAYMENT";
+  const when = `${fmtDay.format(new Date(r.startAt))}, ${time(r.startAt)} – ${time(r.endAt)}`;
+  const money = r.refundAmount > 0 ? `Refunded ${inr(r.refundAmount)}` : pending ? `Advance due ${inr(r.advanceAmount)}` : live ? `Paid ${inr(r.advanceAmount)} · Balance ${r.balancePaidAt ? "paid" : inr(r.balanceAmount)}` : `Total ${inr(r.totalAmount)}`;
+  return (
+    <li className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <Link href={`/booking/${r.bookingCode}`} className="flex items-start gap-3 p-4 transition hover:bg-surface-low">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mint text-mint-ink"><Icon className="size-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-start justify-between gap-2">
+            <span className="font-display text-xl font-bold leading-tight">{t(siteConfig.sports[r.sport].label)}</span>
+            <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold", PILL[r.status] ?? "bg-surface-high text-ink")}>{LABEL[r.status] ?? r.status}</span>
+          </span>
+          <span className="block text-xs text-muted">{r.courtName}</span>
+          <span className="mt-1.5 block text-sm font-semibold tabular-nums">{when}</span>
+          <span className="mt-0.5 block text-[13px] tabular-nums text-muted">{money}</span>
+          <span className="mt-0.5 block font-mono text-xs text-muted">{r.bookingCode}</span>
+        </span>
+      </Link>
+      <div className="flex gap-2 border-t border-line p-3">
+        {pending && live ? (
+          <ButtonLink href={`/booking/${r.bookingCode}`} className="flex-1">{t("Pay now")}</ButtonLink>
+        ) : live ? (
+          <>
+            {/* Moving a booking is done by the venue, so this opens a ready-written WhatsApp message. */}
+            <a href={whatsappLink(phone, `Hi, I'd like to move booking ${r.bookingCode} (${when}) to another time.`)} target="_blank" rel="noopener noreferrer" className={buttonClass("outline", "md", "flex-1 px-2 text-[13px]")}>{t("Reschedule")}</a>
+            <ButtonLink href={`/booking/${r.bookingCode}#cancel`} variant="outline" className="flex-1 px-2 text-[13px] !text-ember">{t("Cancel slot")}</ButtonLink>
+          </>
+        ) : (
+          <ButtonLink href={`/book?sport=${siteConfig.sports[r.sport].slug}&court=${r.courtId}`} variant="outline" className="flex-1 text-[13px]">{t("Book again")}</ButtonLink>
+        )}
+      </div>
+    </li>
+  );
+}
+
 export function MyBookings() {
+  const t = useT();
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const [me, setMe] = useState("");
   const [stage, setStage] = useState<"loading" | "phone" | "otp" | "list">("loading");
   const [phone, setPhone] = useState("");
   const [phoneErr, setPhoneErr] = useState<string | null>(null);
@@ -38,7 +85,9 @@ export function MyBookings() {
 
   const [optIn, setOptIn] = useState<boolean | null>(null);
   useEffect(() => {
-    if (stage === "list") void api<{ optIn: boolean }>("/api/my-bookings/whatsapp").then((r) => setOptIn(r.optIn)).catch(() => {});
+    if (stage !== "list") return;
+    void api<{ phone: string | null }>("/api/session/phone").then((r) => setMe(r.phone ?? "")).catch(() => {});
+    void api<{ optIn: boolean }>("/api/my-bookings/whatsapp").then((r) => setOptIn(r.optIn)).catch(() => {});
   }, [stage]);
   const toggleWhatsapp = async () => {
     if (optIn === null) return;
@@ -53,60 +102,51 @@ export function MyBookings() {
     setStage("phone");
   };
 
-  if (stage === "loading") return <div className="h-40 animate-pulse rounded-3xl bg-white/10" />;
+  if (stage === "loading") return <div className="h-40 animate-pulse rounded-2xl bg-surface-low" />;
 
   if (stage === "list") {
     const now = Date.now();
     const upcoming = rows.filter((r) => new Date(r.endAt).getTime() > now && ["CONFIRMED", "PENDING_PAYMENT"].includes(r.status)).reverse();
     const past = rows.filter((r) => !upcoming.includes(r));
-    const List = ({ items, empty }: { items: Row[]; empty: string }) =>
-      items.length === 0 ? (
-        <p className="rounded-2xl border border-white/10 px-5 py-6 text-mist">{empty}</p>
-      ) : (
-        <ul className="space-y-3">
-          {items.map((r) => (
-            <li key={r.bookingCode}>
-              <Link href={`/booking/${r.bookingCode}`} className="flex items-center justify-between gap-4 rounded-2xl bg-white p-4 text-ink transition hover:ring-4 hover:ring-flood/50">
-                <div>
-                  <p className="font-display text-xl font-bold uppercase">{siteConfig.sports[r.sport].label} · {r.courtName}</p>
-                  <p className="text-sm text-zinc-600">{fmt.format(new Date(r.startAt))}</p>
-                  <p className="font-mono text-xs text-zinc-500">{r.bookingCode}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold">{LABEL[r.status] ?? r.status}</p>
-                  <p className="text-sm text-zinc-600">{inr(r.totalAmount)}</p>
-                </div>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      );
+    const shown = tab === "upcoming" ? upcoming : past;
     return (
-      <div className="space-y-10">
-        <section>
-          <h2 className="mb-3 font-display text-2xl font-bold uppercase">Upcoming</h2>
-          <List items={upcoming} empty="No upcoming bookings." />
-        </section>
-        <section>
-          <h2 className="mb-3 font-display text-2xl font-bold uppercase">Past &amp; cancelled</h2>
-          <List items={past} empty="Nothing here yet." />
-        </section>
+      <div className="flex flex-col gap-4">
+        <p className="flex items-center justify-between gap-3 rounded-xl bg-surface-mid px-3.5 py-1 text-[13px]">
+          <strong className="tabular-nums">{me.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2")}</strong>
+          <button type="button" className="tap min-h-11 font-semibold text-turf underline" onClick={signOut}>{t("Change number")}</button>
+        </p>
+        <div role="group" aria-label={t("My bookings")} className="grid grid-cols-2 gap-1 rounded-xl bg-surface-high p-1">
+          {([["upcoming", "Upcoming", upcoming], ["past", "Past", past]] as const).map(([key, label, items]) => (
+            <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)} className={cn("tap min-h-11 rounded-lg text-[15px] font-semibold transition", tab === key ? "bg-turf text-white" : "text-muted hover:bg-surface-mid")}>
+              {t(label)} ({items.length})
+            </button>
+          ))}
+        </div>
+        {shown.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface-low px-4 py-10 text-center">
+            <TicketIcon className="size-10 text-turf" />
+            <p className="font-semibold">{t(tab === "upcoming" ? "No upcoming bookings." : "Nothing here yet.")}</p>
+            <ButtonLink href="/book">{t("Book a slot")}</ButtonLink>
+          </div>
+        ) : (
+          <>
+            <ul className="flex flex-col gap-3">{shown.map((r) => <BookingCard key={r.bookingCode} r={r} live={tab === "upcoming"} />)}</ul>
+            <ButtonLink href="/book" variant="dark">{t("Book another slot")}</ButtonLink>
+          </>
+        )}
         {optIn !== null && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 px-4 py-3 text-sm">
-            <span>WhatsApp booking messages: <strong>{optIn ? "On" : "Off"}</strong></span>
-            <button className="font-semibold text-flood underline" onClick={toggleWhatsapp}>{optIn ? "Stop messages" : "Turn on"}</button>
+          <div className="flex items-center justify-between gap-3 border-t border-line pt-2 text-[13px] text-muted">
+            <span>WhatsApp booking messages: <strong className="text-ink">{optIn ? "On" : "Off"}</strong></span>
+            <button type="button" className="tap min-h-11 font-semibold text-turf underline" onClick={toggleWhatsapp}>{optIn ? "Stop messages" : "Turn on"}</button>
           </div>
         )}
-        <div className="flex gap-3">
-          <Link href="/book" className="font-semibold text-flood underline">Book another slot</Link>
-          <button className="text-sm text-mist underline" onClick={signOut}>Use a different number</button>
-        </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-3xl bg-white p-6 text-ink sm:p-8">
+    <div className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
+      <h2 className="mb-3 font-display text-2xl font-bold uppercase">{t("Find your bookings")}</h2>
       {error && <Alert className="mb-4">{error}</Alert>}
       {stage === "phone" && (
         <form
@@ -120,11 +160,11 @@ export function MyBookings() {
         >
           <Label htmlFor="mb-phone">Mobile number used for booking</Label>
           <div className="flex">
-            <span className="grid h-12 place-items-center rounded-l-xl border border-r-0 border-zinc-300 bg-zinc-50 px-3 font-semibold text-zinc-600">+91</span>
+            <span className="grid h-12 place-items-center rounded-l-xl border border-r-0 border-line bg-surface-low px-3 font-semibold text-muted">+91</span>
             <Input id="mb-phone" type="tel" inputMode="numeric" autoComplete="tel-national" className="rounded-l-none" value={phone} maxLength={10} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} aria-invalid={!!phoneErr} aria-describedby={phoneErr ? "mb-err" : undefined} />
           </div>
           <FieldError id="mb-err">{phoneErr}</FieldError>
-          <Button type="submit" variant="dark" size="lg" className="mt-5 w-full">Send code</Button>
+          <Button type="submit" variant="dark" size="lg" className="mt-5 w-full">{t("Send code")}</Button>
         </form>
       )}
       {stage === "otp" && <OtpVerify target={{ phone: `+91${phone}` }} onVerified={() => void load()} onChangeNumber={() => setStage("phone")} />}

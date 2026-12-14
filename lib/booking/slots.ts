@@ -105,3 +105,25 @@ export function pickConsecutive(slots: readonly Slot[], times: readonly string[]
   if (bad) return { ok: false, error: "UNAVAILABLE", time: bad.slot.time };
   return { ok: true, slots: picked.map((p) => p.slot) };
 }
+
+export const PASS_DAYS = 30;
+/** `started`: not free only because today's hour has already begun (starting tomorrow may work). */
+export type PassTime = { time: string; label: string; endLabel: string; free: boolean; started: boolean };
+
+/**
+ * Monthly pass: a daily time is free when at least one court has it AVAILABLE on every day.
+ * Input: per court, the slot grid of each day. Times come back in order, taken ones included.
+ */
+export function passTimes(courts: readonly (readonly (readonly Slot[])[])[]): PassTime[] {
+  const out = new Map<string, PassTime>();
+  for (const days of courts) {
+    for (const slot of days.flat()) {
+      const seen = out.get(slot.time);
+      if (seen?.free) continue;
+      const free = days.every((d) => d.find((x) => x.time === slot.time)?.state === "AVAILABLE");
+      const started = days[0]?.find((x) => x.time === slot.time)?.state === "PAST";
+      out.set(slot.time, { time: slot.time, label: slot.label, endLabel: slot.endLabel, free, started });
+    }
+  }
+  return [...out.values()].sort((a, b) => a.time.localeCompare(b.time));
+}

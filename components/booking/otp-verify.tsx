@@ -141,7 +141,7 @@ export function OtpVerify({
   return (
     <div>
       {sent ? (
-        <p className={cn("text-sm", dark ? "text-mist" : "text-zinc-600")}>
+        <p className={cn("text-sm", dark ? "text-mist" : "text-muted")}>
           Enter the 6-digit code sent to <strong className={dark ? "text-chalk" : "text-ink"}>{sent.maskedPhone}</strong>.
           {onChangeNumber && (
             <>
@@ -153,13 +153,13 @@ export function OtpVerify({
           )}
         </p>
       ) : (
-        <p className={cn("text-sm", dark ? "text-mist" : "text-zinc-600")}>{sending ? "Sending your code…" : "We'll send a 6-digit code to your phone."}</p>
+        <p className={cn("text-sm", dark ? "text-mist" : "text-muted")}>{sending ? "Sending your code…" : "We'll send a 6-digit code to your phone."}</p>
       )}
 
       {siteKey && <div ref={captchaBox} className="mt-3 min-h-[65px]" />}
 
       {sent?.devCode && (
-        <div role="status" className="mt-3 rounded-xl border-2 border-dashed border-flood-dim bg-flood/15 px-4 py-2.5 text-sm text-current" data-testid="dev-otp">
+        <div role="status" className="mt-3 rounded-xl border-2 border-dashed border-pitch-600 bg-mint text-mint-ink px-4 py-2.5 text-sm" data-testid="dev-otp">
           Demo mode — your code is <strong className="font-mono text-base tracking-[0.2em]" data-testid="dev-otp-code">{sent.devCode}</strong>
         </div>
       )}
@@ -184,8 +184,8 @@ export function OtpVerify({
               }}
               onFocus={(e) => e.target.select()}
               className={cn(
-                "h-14 w-full min-w-0 max-w-14 rounded-xl border-2 text-center font-display text-3xl font-bold transition focus:outline-none focus:ring-4 disabled:opacity-60",
-                dark ? "border-white/20 bg-pitch-850 text-chalk focus:border-flood focus:ring-flood/30" : "border-zinc-300 bg-white text-ink focus:border-pitch-600 focus:ring-flood/40",
+                "h-14 w-full min-w-0 max-w-14 rounded-xl border text-center font-display text-3xl font-bold transition focus:outline-none focus:ring-4 disabled:opacity-60",
+                dark ? "border-white/20 bg-pitch-850 text-chalk focus:border-flood focus:ring-flood/30" : "border-line bg-white text-ink focus:border-turf focus:ring-turf/20",
                 d && (dark ? "border-flood/70" : "border-pitch-600"),
               )}
             />
