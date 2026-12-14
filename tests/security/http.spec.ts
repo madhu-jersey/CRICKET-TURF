@@ -485,23 +485,12 @@ test("SEC-60 a price edit shows on the very next availability call (no 12 s stal
 });
 
 test("SEC-61 if the price changes after the grid loaded, the customer sees 'Price updated' and the server's amount, and payment doesn't open by itself", async ({ page }, info) => {
-  const { testPhone } = await import("../e2e/helpers");
+  const { pickSlot, testPhone, verifyPhone } = await import("../e2e/helpers");
   const owner = await adminCtx("owner@demo.com");
   const courtId = await cricketCourtId(owner);
-  await page.goto("/book?sport=cricket");
-  await page.waitForLoadState("networkidle"); // hydrated, first availability poll done
-  await page.locator('section[aria-labelledby="h-date"] button').nth(3).click();
-  const time = await page.locator('button[data-fits="true"]').first().getAttribute("data-time");
-  const slot = page.locator(`button[data-time="${time}"]`);
-  await expect(async () => {
-    await slot.click();
-    await expect(slot).toHaveAttribute("aria-pressed", "true", { timeout: 2_000 });
-  }).toPass({ timeout: 15_000 });
+  await pickSlot(page, { dateIndex: 3 });
   await page.getByLabel("Your name").fill("Price Watcher");
-  await page.getByLabel("Mobile number").fill(testPhone(info));
-  await page.getByTestId("verify-phone").click();
-  await page.getByLabel("Digit 1").fill((await page.getByTestId("dev-otp-code").textContent())!.trim());
-  await expect(page.getByTestId("phone-verified")).toBeVisible();
+  await verifyPhone(page, testPhone(info));
   await page.getByTestId("terms").check();
   // The total animates up; wait until it stops changing before reading what the customer saw.
   let shown = "";

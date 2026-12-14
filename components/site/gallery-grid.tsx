@@ -53,7 +53,7 @@ export function GalleryGrid({ images }: { images: Img[] }) {
             type="button"
             aria-pressed={filter === f.key}
             onClick={() => setFilter(f.key)}
-            className={cn("rounded-full border px-4 py-2 text-sm font-semibold transition", filter === f.key ? "border-flood bg-flood text-flood-ink" : "border-white/20 text-mist hover:text-chalk")}
+            className={cn("min-h-12 rounded-full border px-4 py-2 text-sm font-semibold transition", filter === f.key ? "border-turf bg-turf text-white" : "border-line bg-surface text-ink hover:border-turf")}
           >
             {f.label}
           </button>
@@ -61,7 +61,7 @@ export function GalleryGrid({ images }: { images: Img[] }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="mt-10 text-mist">No photos in this category yet.</p>
+        <p className="mt-10 text-muted">No photos in this category yet.</p>
       ) : (
         <ul className="mt-8 columns-2 gap-3 md:columns-3 [&>li]:mb-3">
           {shown.map((img, i) => (
@@ -90,7 +90,7 @@ export function GalleryGrid({ images }: { images: Img[] }) {
           lastFocus.current?.focus();
         }}
         onClick={(e) => e.target === e.currentTarget && setOpen(null)}
-        className="m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-chalk backdrop:bg-black/80"
+        className="on-turf m-0 h-dvh max-h-none w-screen max-w-none bg-black/95 p-0 text-chalk backdrop:bg-black/80"
         onTouchStart={(e) => (touchX.current = e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchX.current === null) return;

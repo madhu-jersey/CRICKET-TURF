@@ -103,3 +103,60 @@ export const GiftIcon = (p: P) => (
     <path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 8 3.5 7.5 8 12 8zm0 0s1.5-5 4-4.5S16.5 8 12 8z" />
   </Svg>
 );
+export const ArrowLeftIcon = (p: P) => (
+  <Svg {...p}><path d="M19 12H5M11 5l-7 7 7 7" /></Svg>
+);
+export const ArrowRightIcon = (p: P) => (
+  <Svg {...p}><path d="M5 12h14M13 5l7 7-7 7" /></Svg>
+);
+export const ChevronDownIcon = (p: P) => (
+  <Svg {...p}><path d="M6 9l6 6 6-6" /></Svg>
+);
+export const TicketIcon = (p: P) => (
+  <Svg {...p}><path d="M3 8a2 2 0 012-2h14a2 2 0 012 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4zM14 6v12" /></Svg>
+);
+export const ChatIcon = (p: P) => (
+  <Svg {...p}><path d="M21 11.5a8.5 8.5 0 01-12.6 7.4L3 20.5l1.6-5.2A8.5 8.5 0 1121 11.5z" /><path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01" strokeWidth={2.4} /></Svg>
+);
+export const CallIcon = (p: P) => (
+  <Svg {...p}><path d="M5 3.5h4l1.8 4.7-2.3 1.6a12 12 0 005.7 5.7l1.6-2.3 4.7 1.8v4a2 2 0 01-2.2 2A17.5 17.5 0 013 5.7a2 2 0 012-2.2z" /></Svg>
+);
+export const MapIcon = (p: P) => (
+  <Svg {...p}><path d="M12 21.5s-7-6.2-7-11.5a7 7 0 1114 0c0 5.3-7 11.5-7 11.500z" /><circle cx="12" cy="10" r="2.5" /></Svg>
+);
+export const BoltIcon = (p: P) => (
+  <Svg {...p}><path d="M13 2L4.5 13.500H11L10 22l9-12h-6.500z" /></Svg>
+);
+export const ShareIcon = (p: P) => (
+  <Svg {...p}><circle cx="18" cy="5" r="2.8" /><circle cx="6" cy="12" r="2.8" /><circle cx="18" cy="19" r="2.8" /><path d="M8.5 10.600l7-4.100M8.5 13.400l7 4.1" /></Svg>
+);
+export const LockIcon = (p: P) => (
+  <Svg {...p}><rect x="4.5" y="10.5" width="15" height="11" rx="2.5" /><path d="M8 10.500V7a4 4 0 018 0v3.5" /></Svg>
+);
+export const AlertIcon = (p: P) => (
+  <Svg {...p}><path d="M12 3.500L2.5 20h19zM12 10v4.500M12 17.300v.01" /></Svg>
+);
+export const CalendarXIcon = (p: P) => (
+  <Svg {...p}><rect x="3" y="4.5" width="18" height="17" rx="2.5" /><path d="M16 2.500v4M8 2.500v4M3 10h18M9.5 13.500l5 5M14.5 13.500l-5 5" /></Svg>
+);
+export const PlusIcon = (p: P) => (
+  <Svg {...p}><path d="M12 5v14M5 12h14" /></Svg>
+);
+export const BulbIcon = (p: P) => (
+  <Svg {...p}><path d="M9 18h6M10 21.500h4M12 2.500a6.5 6.5 0 00-4 11.600c.7.6 1 1.2 1 2V16h6v.100c0-.8.3-1.4 1-2A6.5 6.5 0 0012 2.500z" /></Svg>
+);
+export const ParkingIcon = (p: P) => (
+  <Svg {...p}><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M9.5 17V7.500H13a3 3 0 010 6H9.5" /></Svg>
+);
+export const DropIcon = (p: P) => (
+  <Svg {...p}><path d="M12 2.500s7 7 7 12a7 7 0 11-14 0c0-5 7-12 7-12z" /></Svg>
+);
+export const WashIcon = (p: P) => (
+  <Svg {...p}><circle cx="7.5" cy="4.5" r="2" /><circle cx="16.5" cy="4.5" r="2" /><path d="M5 9h5v6H9v6.500H6V15H5zM16.5 9l3 7h-1.500v5.500h-3V16h-1.500z" /></Svg>
+);
+export const SeatIcon = (p: P) => (
+  <Svg {...p}><path d="M6 12V5a2 2 0 012-2h8a2 2 0 012 2v7M4 12h16v5H4zM6 17v4M18 17v4" /></Svg>
+);
+export const CardIcon = (p: P) => (
+  <Svg {...p}><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h3" /></Svg>
+);

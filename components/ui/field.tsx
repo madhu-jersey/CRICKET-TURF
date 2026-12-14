@@ -5,7 +5,7 @@ export function Label({ className, ...p }: React.LabelHTMLAttributes<HTMLLabelEl
 }
 
 export const inputClass =
-  "h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-base text-ink placeholder:text-zinc-400 transition focus:border-pitch-600 focus:outline-none focus:ring-4 focus:ring-flood/40 disabled:bg-zinc-100 aria-[invalid=true]:border-ember";
+  "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-[#6f7672] transition focus:border-turf focus:outline-none focus:ring-2 focus:ring-turf disabled:bg-surface-low aria-[invalid=true]:border-ember";
 
 export function Input({ className, ...p }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...p} className={cn(inputClass, className)} />;
@@ -18,7 +18,7 @@ export function Select({ className, ...p }: React.SelectHTMLAttributes<HTMLSelec
 export function FieldError({ id, children }: { id?: string; children?: React.ReactNode }) {
   if (!children) return null;
   return (
-    <p id={id} role="alert" className="mt-1.5 text-sm font-medium text-[#c2331a]">
+    <p id={id} role="alert" className="mt-1.5 text-sm font-medium text-ember">
       {children}
     </p>
   );
@@ -26,10 +26,10 @@ export function FieldError({ id, children }: { id?: string; children?: React.Rea
 
 export function Alert({ tone = "error", children, className }: { tone?: "error" | "info" | "success" | "warn"; children: React.ReactNode; className?: string }) {
   const tones = {
-    error: "border-[#f3b4a5] bg-[#fff1ed] text-[#8a2410]",
+    error: "border-transparent bg-danger-soft text-danger-ink",
     info: "border-sky-200 bg-sky-50 text-sky-900",
-    success: "border-emerald-200 bg-emerald-50 text-emerald-900",
-    warn: "border-amber-200 bg-amber-50 text-amber-900",
+    success: "border-transparent bg-mint text-mint-ink",
+    warn: "border-transparent bg-warn-soft text-warn-ink",
   };
   return (
     <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-xl border px-4 py-3 text-sm font-medium", tones[tone], className)}>

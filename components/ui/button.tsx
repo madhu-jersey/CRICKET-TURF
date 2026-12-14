@@ -5,23 +5,23 @@ type Variant = "flood" | "ghost" | "outline" | "dark" | "danger" | "light";
 type Size = "sm" | "md" | "lg";
 
 const variants: Record<Variant, string> = {
-  flood: "bg-flood text-flood-ink hover:bg-white shadow-glow disabled:shadow-none",
-  ghost: "bg-transparent text-chalk hover:bg-white/10",
-  outline: "border border-white/25 text-chalk hover:border-flood hover:text-flood",
-  dark: "bg-ink text-white hover:bg-pitch-700",
-  danger: "bg-ember text-white hover:bg-[#e2532f]",
-  light: "border border-zinc-300 bg-white text-ink hover:border-ink",
+  flood: "bg-flood text-flood-ink hover:bg-flood-dim shadow-glow disabled:shadow-none",
+  ghost: "bg-transparent text-turf hover:bg-surface-low",
+  outline: "border border-line bg-surface text-ink hover:border-turf hover:bg-surface-low",
+  dark: "bg-turf text-white hover:bg-turf-2",
+  danger: "bg-ember text-white hover:bg-[#93000a]",
+  light: "border border-line bg-white text-ink hover:border-turf",
 };
 const sizes: Record<Size, string> = {
   // 44 px tall on phones (finger), 36 px from md up. [SEC-42][SEC-63]
   sm: "h-9 min-h-11 px-3.5 text-sm md:min-h-0",
-  md: "h-11 px-5 text-[15px]",
+  md: "h-12 px-5 text-[15px]",
   lg: "h-14 px-7 text-base",
 };
 
 export function buttonClass(variant: Variant = "flood", size: Size = "md", extra?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-full font-bold tracking-wide transition-[background,color,border,transform] duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 select-none whitespace-nowrap",
+    "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-[background,color,border,transform] duration-[120ms] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 select-none whitespace-nowrap [&_svg]:shrink-0",
     variants[variant],
     sizes[size],
     extra,

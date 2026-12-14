@@ -43,7 +43,7 @@ New customers get a first-booking discount (default 10 %), limited to one per mo
 | Database | PostgreSQL. Live: any Postgres via `DATABASE_URL` (Supabase intended). Local/demo: PGlite (Postgres compiled to WASM) | `db/client.ts` |
 | ORM | Drizzle ORM 0.45 for queries; raw SQL files for migrations | `db/schema.ts`, `db/migrations/` |
 | Validation | Zod 4 | `lib/validation.ts` and inline in routes |
-| Styling | Tailwind CSS 4; custom components (no shadcn/ui); fonts Barlow Condensed + Manrope via `next/font` | `app/globals.css`, `components/ui/` |
+| Styling | Tailwind CSS 4; custom components (no shadcn/ui); fonts Barlow Condensed + Inter via `next/font` | `app/globals.css`, `components/ui/` |
 | Customer auth | Phone OTP → signed httpOnly cookie (30 min); trusted-device cookie (90 days) | `lib/auth/phone.ts`, `lib/auth/trusted-device.ts` |
 | Admin auth | bcrypt passwords, DB-backed sessions, CSRF double-submit, phone-code 2FA, recovery codes | `lib/auth/admin.ts`, `lib/auth/admin-core.ts` |
 | Payments | Razorpay (Orders, Checkout, Webhooks, Refunds) or a local mock with the same signatures | `lib/providers/payment.ts` |
@@ -143,9 +143,10 @@ app/
   (site)/                    Public site (dark theme)
     layout.tsx               Header, footer, demo banner, mobile "Book" bar
     page.tsx                 Home: hero, live free slots, pricing, FAQ (policy text from Settings)
-    book/page.tsx            One-page booking form (server shell → components/booking/booking-form.tsx)
+    book/page.tsx            3-step booking form: slot, details, pay (server shell → components/booking/booking-form.tsx)
     booking/[code]/page.tsx  Booking status: details, QR, payment panel, cancel box
     my-bookings/page.tsx     OTP → list of the customer's bookings
+    pass/page.tsx            Pickleball monthly pass: daily hours free for 30 days → WhatsApp request (nothing is held or charged)
     gallery/page.tsx         Gallery grid with filters
     refund-policy/, terms/, privacy/, contact/   Legal pages
   admin/
@@ -157,7 +158,7 @@ app/
       account/               Password, phone, recovery codes (any admin)
   api/                       JSON route handlers (section 9)
 components/
-  booking/                   booking-form, otp-verify, payment-panel, cancel-booking, my-bookings, celebrate
+  booking/                   booking-form, otp-verify, payment-panel, cancel-booking, my-bookings, pass-form, celebrate
   admin/                     shell (nav), schedule, bookings-table, booking-drawer, walk-in-form, settings-form,
                              login-form, recovery-codes, team-manager, account-forms, gallery-manager, …
   site/, ui/                 Public layout pieces; buttons, fields, icons
@@ -1264,14 +1265,14 @@ Background work inside requests (`runInBackground()`) uses `after()`, so on Verc
 
 | Suite | File(s) | Tests |
 |---|---|---|
-| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 13, `local-host.test.ts` 12 | 80 |
+| Unit | `pricing.test.ts` 10, `security.test.ts` 13, `slots.test.ts` 16, `raw-sql.test.ts` 2, `pass-times.test.ts` 4, `placeholders.test.ts` 3, `availability-client.test.ts` 5, `image-hosts.test.ts` 3, `refund-status.test.ts` 3, `balance.test.ts` 13, `local-host.test.ts` 12 | 84 |
 | Integration | `booking.test.ts` | 26 |
 | Security (Vitest) | `abuse.test.ts` 27, `followup.test.ts` 18, `recovery-refund.test.ts` 11, `review-fixes.test.ts` 6, `hardening-p1.test.ts` 8, `hardening-p2.test.ts` 12, `hardening-p3.test.ts` 5 | 87 |
 | Concurrency | `races.test.ts` 10, `deploy-migrate.test.ts` 1 | 11 |
-| **Vitest total** | | **204** (193 pass + 11 skipped on PGlite; 204/204 on real Postgres) |
-| E2E | `booking.spec.ts` 5, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 17 desktop, 16 mobile |
+| **Vitest total** | | **208** (197 pass + 11 skipped on PGlite; 208/208 on real Postgres) |
+| E2E | `booking.spec.ts` 9, `admin.spec.ts` 1, `admin-panels.spec.ts` 7, `stale-grid.spec.ts` 4 | 21 desktop, 20 mobile |
 | HTTP security | `http.spec.ts` | 21 (desktop only) |
-| **Playwright total** | 38 tests × 2 projects | **54 pass, 22 skipped** (desktop-only on mobile) |
+| **Playwright total** | 42 tests × 2 projects | **62 pass, 22 skipped** (desktop-only on mobile) |
 
 ### CI (`.github/workflows/security.yml`)
 

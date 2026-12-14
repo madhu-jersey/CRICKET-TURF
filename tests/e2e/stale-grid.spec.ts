@@ -90,7 +90,7 @@ test("SEC-67 an aborted load never leaves the grid stuck on loading", async ({ p
   h.release();
   await page.waitForLoadState("networkidle");
   await expectGridMatchesSelection(page);
-  // A real grid is drawn: slot buttons, or the "no free time" message late in the day — never the skeleton.
-  await expect(page.locator("button[data-time]").or(page.getByText("No free time on this day.")).first()).toBeVisible();
-  await expect(page.locator('section[aria-labelledby="h-time"] .animate-pulse, .animate-pulse.h-\\[68px\\]')).toHaveCount(0);
+  // A real grid is drawn: slot buttons, or the "no times left" card late in the day — never the skeleton.
+  await expect(page.locator("button[data-time]").or(page.getByTestId("no-free-times")).first()).toBeVisible();
+  await expect(page.locator('section[aria-labelledby="h-time"] .animate-pulse')).toHaveCount(0);
 });

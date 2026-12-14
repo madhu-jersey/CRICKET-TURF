@@ -200,7 +200,7 @@ export type HoldResponse = {
 };
 
 export async function createOnlineHold(
-  input: { courtId: string; date: string; times: string[]; name: string; whatsappOptIn: boolean; idempotencyKey: string; phone: string; deviceId: string | null },
+  input: { courtId: string; date: string; times: string[]; name: string; whatsappOptIn: boolean; idempotencyKey: string; phone: string; deviceId: string | null; players?: number; teamName?: string },
   now = new Date(),
 ): Promise<HoldResponse> {
   const db = await getDb();
@@ -250,6 +250,8 @@ export async function createOnlineHold(
           discountAmount: price.discount,
           offerDeviceId: price.discount > 0 ? input.deviceId : null,
           source: "ONLINE",
+          // Optional extras for the staff, shown as notes in the admin booking drawer.
+          notes: [input.teamName && `Team: ${input.teamName}`, input.players && `Players: ${input.players}`].filter(Boolean).join(" · ") || null,
           holdExpiresAt: noPaymentNeeded ? null : holdExpiresAt,
           idempotencyKey: input.idempotencyKey,
           createdAt: now,
@@ -1260,6 +1262,10 @@ export async function bookingsForPhone(phone: string) {
       status: schema.bookings.status,
       totalAmount: schema.bookings.totalAmount,
       advanceAmount: schema.bookings.advanceAmount,
+      balanceAmount: schema.bookings.balanceAmount,
+      balancePaidAt: schema.bookings.balancePaidAt,
+      refundAmount: schema.bookings.refundAmount,
+      courtId: schema.bookings.courtId,
       courtName: schema.courts.name,
       sport: schema.sports.name,
     })

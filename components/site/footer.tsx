@@ -6,8 +6,8 @@ export function SiteFooter({ address, phone }: { address: string; phone: string 
   const wa = `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hi ${siteConfig.name}, I'd like to book a slot.`)}`;
   const phoneDisplay = phone.replace(/^\+91(\d{5})(\d{5})$/, "+91 $1 $2");
   return (
-    <footer className="border-t border-white/10 bg-pitch-950 pb-28 pt-14 text-mist md:pb-12">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
+    <footer className="on-turf bg-turf pb-28 pt-10 text-mist md:pb-12">
+      <div className="mx-auto grid max-w-5xl gap-10 px-4 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <Logo />
           <p className="mt-4 max-w-sm text-sm leading-relaxed">{siteConfig.tagline}. Open daily 6 AM – 11 PM.</p>
@@ -43,6 +43,9 @@ export function SiteFooter({ address, phone }: { address: string; phone: string 
           <ul className="mt-3 space-y-2 text-sm">
             <li><Link className="hover:text-flood" href="/book">Book a slot</Link></li>
             <li><Link className="hover:text-flood" href="/my-bookings">My bookings</Link></li>
+            <li><Link className="hover:text-flood" href="/pass">Pickleball monthly pass</Link></li>
+            <li><Link className="hover:text-flood" href="/gallery">Gallery</Link></li>
+            <li><Link className="hover:text-flood" href="/#pricing">Pricing</Link></li>
             <li><Link className="hover:text-flood" href="/refund-policy">Cancellation & refunds</Link></li>
             <li><Link className="hover:text-flood" href="/terms">Terms</Link></li>
             <li><Link className="hover:text-flood" href="/privacy">Privacy</Link></li>
@@ -50,7 +53,7 @@ export function SiteFooter({ address, phone }: { address: string; phone: string 
           </ul>
         </div>
       </div>
-      <div className="mx-auto mt-12 max-w-6xl px-4 text-xs text-haze sm:px-6">
+      <div className="mx-auto mt-10 max-w-5xl px-4 text-xs text-mist">
         © {new Date().getFullYear()} {siteConfig.name}, {siteConfig.city}. All rights reserved.
       </div>
     </footer>

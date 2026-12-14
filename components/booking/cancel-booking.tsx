@@ -65,10 +65,10 @@ export function CancelBooking({
   if (stage === "done") return <Alert tone="success">{result}</Alert>;
 
   return (
-    <div className="rounded-2xl border border-zinc-200 p-5">
+    <section id="cancel" className="scroll-mt-20 rounded-2xl border border-line p-4">
       <h2 className="font-display text-xl font-bold uppercase">Need to cancel?</h2>
-      <p className="mt-1 text-sm text-zinc-600" data-testid="cancel-policy">{policy}</p>
-      <p className="mt-1 text-sm font-semibold text-zinc-800">
+      <p className="mt-1 text-sm text-muted" data-testid="cancel-policy">{policy}</p>
+      <p className="mt-1 text-sm font-semibold text-ink">
         {!canCancel
           ? "Online cancelling has closed for this booking. Please call the venue."
           : refund > 0
@@ -91,7 +91,14 @@ export function CancelBooking({
         </div>
       )}
       {stage === "confirm" && (
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="mt-4 flex flex-col gap-3">
+          {paid > 0 && (
+            <dl className="space-y-1.5 rounded-xl bg-surface-low p-3.5 text-sm tabular-nums">
+              <div className="flex justify-between"><dt className="text-muted">Paid online</dt><dd>{inr(paid)}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted">Not refunded</dt><dd>{inr(paid - refund)}</dd></div>
+              <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><dt>You get back</dt><dd>{inr(refund)}</dd></div>
+            </dl>
+          )}
           <Button variant="danger" onClick={cancel} loading={busy} data-testid="confirm-cancel">
             Yes, cancel{refund > 0 ? ` & refund ${inr(refund)}` : ""}
           </Button>
@@ -101,6 +108,6 @@ export function CancelBooking({
         </div>
       )}
       {error && <Alert className="mt-4">{error}</Alert>}
-    </div>
+    </section>
   );
 }
