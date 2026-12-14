@@ -1,13 +1,13 @@
 import Link from "next/link";
+import { buttonClass } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <main className="on-turf floodlit grid min-h-dvh place-items-center px-4 text-center text-chalk">
-      <div>
-        <p className="font-display text-8xl font-extrabold text-flood">404</p>
-        <h1 className="mt-2 font-display text-4xl font-bold uppercase">Out of bounds</h1>
-        <p className="mt-2 text-mist">That page doesn&apos;t exist.</p>
-        <Link href="/" className="mt-6 inline-block rounded-xl bg-flood px-6 py-3 font-bold text-flood-ink">Back to home</Link>
+    <main className="min-h-dvh bg-page text-ink">
+      <div className="mx-auto flex min-h-dvh max-w-2xl flex-col items-start justify-center px-5">
+      <h1 className="font-display text-5xl font-semibold leading-tight">Out of the ground</h1>
+      <p className="mt-3 text-lg text-muted">This page doesn&apos;t exist. The link may be old or typed wrongly.</p>
+      <Link href="/" className={buttonClass("primary", "lg", "mt-8")}>Go to the home page</Link>
       </div>
     </main>
   );

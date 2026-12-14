@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function MyBookingsPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 pb-16 pt-5">
+    <div className="mx-auto max-w-2xl px-[18px] pb-24 pt-3">
       <MyBookings />
     </div>
   );

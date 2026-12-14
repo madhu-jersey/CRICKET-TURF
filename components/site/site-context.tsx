@@ -30,9 +30,9 @@ export function LangToggle({ className }: { className?: string }) {
         document.cookie = `${LANG_COOKIE}=${other}; path=/; max-age=31536000; samesite=lax`;
         router.refresh();
       }}
-      className={cn("tap min-h-11 shrink-0 rounded-xl border border-white/40 px-2.5 text-xs font-semibold text-white transition hover:bg-turf-2", className)}
+      className={cn("tap grid size-11 shrink-0 place-items-center rounded-full bg-surface text-[15px] font-semibold text-brand shadow-[0_4px_16px_rgb(16_32_58/0.08)] transition hover:bg-surface-low", className)}
     >
-      <span className={cn(lang === "en" && "text-flood")}>EN</span> / <span className={cn(lang === "te" && "text-flood")}>తెలుగు</span>
+      {lang === "te" ? "EN" : "తె"}
     </button>
   );
 }

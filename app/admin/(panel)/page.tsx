@@ -22,22 +22,22 @@ export default async function OverviewPage() {
   return (
     <>
       <PageHeader title="Overview">
-        <Link href="/admin/walk-in" className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 text-sm font-bold text-flood md:min-h-0 md:py-2">+ Walk-in booking</Link>
+        <Link href="/admin/walk-in" className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 text-sm font-bold text-white md:min-h-0 md:py-2">+ Walk-in booking</Link>
       </PageHeader>
 
       <RefundAttention rows={refunds.map((r) => ({ ...r, since: r.since ? r.since.toISOString() : null }))} />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card><p className="text-sm text-zinc-500">Bookings today</p><p className="mt-1 font-display text-4xl font-bold" data-testid="kpi-today">{o.todayCount}</p></Card>
-        <Card><p className="text-sm text-zinc-500">Revenue today</p><p className="mt-1 font-display text-4xl font-bold">{inr(o.todayAdvance + o.todayBalance)}</p><p className="text-xs text-zinc-500">{inr(o.todayAdvance)} advance · {inr(o.todayBalance)} balance</p></Card>
-        <Card><p className="text-sm text-zinc-500">Last 7 days</p><p className="mt-1 font-display text-4xl font-bold">{inr(weekTotal)}</p></Card>
+        <Card><p className="text-sm text-zinc-500">Bookings today</p><p className="mt-1 font-display text-4xl font-semibold" data-testid="kpi-today">{o.todayCount}</p></Card>
+        <Card><p className="text-sm text-zinc-500">Revenue today</p><p className="mt-1 font-display text-4xl font-semibold">{inr(o.todayAdvance + o.todayBalance)}</p><p className="text-xs text-zinc-500">{inr(o.todayAdvance)} advance · {inr(o.todayBalance)} balance</p></Card>
+        <Card><p className="text-sm text-zinc-500">Last 7 days</p><p className="mt-1 font-display text-4xl font-semibold">{inr(weekTotal)}</p></Card>
         <Card>
           <p className="text-sm text-zinc-500">Occupancy today</p>
           <ul className="mt-2 space-y-1.5">
             {o.occupancy.map((c) => (
               <li key={c.court} className="text-xs">
                 <div className="flex justify-between"><span>{c.court}</span><span className="font-bold">{c.pct}%</span></div>
-                <div className="mt-0.5 h-1.5 rounded-full bg-zinc-100"><div className="h-full rounded-full bg-pitch-600" style={{ width: `${Math.min(100, c.pct)}%` }} /></div>
+                <div className="mt-0.5 h-1.5 rounded-full bg-zinc-100"><div className="h-full rounded-full bg-coal-2" style={{ width: `${Math.min(100, c.pct)}%` }} /></div>
               </li>
             ))}
           </ul>
@@ -54,8 +54,8 @@ export default async function OverviewPage() {
                   <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
                     <span className="text-[11px] font-semibold tabular-nums text-zinc-600">{total ? `₹${(total / 1000).toFixed(1)}k` : ""}</span>
                     <div className="flex w-full max-w-12 flex-col justify-end overflow-hidden rounded-t-md" style={{ height: `${(total / maxRev) * 80}%`, minHeight: total ? 4 : 0 }} title={`${d.date}: ${inr(total)}`}>
-                      <div className="bg-flood-dim" style={{ flex: d.balance || 0.0001 }} />
-                      <div className="bg-pitch-600" style={{ flex: d.advance || 0.0001 }} />
+                      <div className="bg-amber" style={{ flex: d.balance || 0.0001 }} />
+                      <div className="bg-coal-2" style={{ flex: d.advance || 0.0001 }} />
                     </div>
                     <span className="text-[11px] text-zinc-500">{formatWeekday(istToUtc(d.date, 720))}</span>
                   </div>
@@ -63,8 +63,8 @@ export default async function OverviewPage() {
               })}
             </div>
             <figcaption className="mt-3 flex gap-4 text-xs text-zinc-600">
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-pitch-600" />Advance (online/at booking)</span>
-              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-flood-dim" />Balance at venue</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-coal-2" />Advance (online/at booking)</span>
+              <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-amber" />Balance at venue</span>
             </figcaption>
           </figure>
         </Card>
@@ -100,7 +100,7 @@ export default async function OverviewPage() {
                   <span className="font-bold tabular-nums">{u.used} / {u.cap}</span>
                 </div>
                 <div className="mt-1 h-2 rounded-full bg-zinc-100">
-                  <div className={`h-full rounded-full ${pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-pitch-600"}`} style={{ width: `${pct}%` }} />
+                  <div className={`h-full rounded-full ${pct >= 100 ? "bg-red-500" : pct >= 80 ? "bg-amber-500" : "bg-coal-2"}`} style={{ width: `${pct}%` }} />
                 </div>
               </div>
             );

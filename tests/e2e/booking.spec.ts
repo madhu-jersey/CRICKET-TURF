@@ -4,7 +4,7 @@ import { bookThroughReview, istDate, pickSlot, verifyPhone } from "./helpers";
 test("happy path: home → 3-step booking with new-customer offer → OTP → pay → confirmation", async ({ page }, info) => {
   await page.goto("/");
   await expect(page.getByText("Demo: payments and messages are simulated")).toBeVisible();
-  await page.getByRole("link", { name: "Book cricket" }).first().click();
+  await page.getByRole("link", { name: /^Box Cricket from/ }).first().click();
   await expect(page).toHaveURL(/\/book\?sport=cricket/);
 
   const { code } = await bookThroughReview(page, info, { dateIndex: 2, hours: 2 });
@@ -113,11 +113,11 @@ test("language switch shows Telugu and stays after a reload", async ({ page }) =
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   await page.getByRole("button", { name: /switch to Telugu/ }).click();
-  await expect(page.getByRole("heading", { name: "మీ కోర్ట్ ఎంచుకోండి" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ఏ ఆట ఆడతారు?" })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "మీ కోర్ట్ ఎంచుకోండి" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ఏ ఆట ఆడతారు?" })).toBeVisible();
   await page.getByRole("button", { name: /switch to English/ }).click();
-  await expect(page.getByRole("heading", { name: "Choose your court" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What do you want to play?" })).toBeVisible();
 });
 
 test("monthly pass: picking a daily time builds the WhatsApp request", async ({ page }) => {

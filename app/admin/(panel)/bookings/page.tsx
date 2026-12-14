@@ -27,7 +27,7 @@ export default async function BookingsPage({ searchParams }: { searchParams: Pro
     <>
       <PageHeader title="Bookings">
         {admin.role === "OWNER" && <a href={`/api/admin/bookings/export${exportQs ? `?${exportQs}` : ""}`} className="inline-flex min-h-11 items-center rounded-full border border-zinc-300 bg-white px-4 text-sm font-bold md:min-h-0 md:py-2">Export CSV</a>}
-        <Link href="/admin/walk-in" className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 text-sm font-bold text-flood md:min-h-0 md:py-2">+ Walk-in</Link>
+        <Link href="/admin/walk-in" className="inline-flex min-h-11 items-center rounded-full bg-ink px-4 text-sm font-bold text-white md:min-h-0 md:py-2">+ Walk-in</Link>
       </PageHeader>
       {sp.denied && <Alert tone="warn" className="mb-4">That page is for the owner only.</Alert>}
 

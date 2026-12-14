@@ -130,7 +130,7 @@ export function GalleryManager({ images: initial }: { images: Img[] }) {
               setDragId(null);
               void persistOrder(images);
             }}
-            className={cn("overflow-hidden rounded-2xl border border-zinc-200 bg-white", dragId === img.id && "opacity-50 ring-2 ring-pitch-600")}
+            className={cn("overflow-hidden rounded-2xl border border-zinc-200 bg-white", dragId === img.id && "opacity-50 ring-2 ring-coal")}
           >
             <div className="relative aspect-[16/10] cursor-grab bg-zinc-100">
               <Image src={img.url} alt={img.alt} fill sizes="(min-width:1280px) 33vw, (min-width:640px) 50vw, 100vw" className="object-cover" />

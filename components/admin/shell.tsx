@@ -65,7 +65,7 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
           key={n.href}
           href={n.href}
           aria-current={active(n.href) ? "page" : undefined}
-          className={cn("rounded-lg px-3 py-2 text-sm font-semibold transition", active(n.href) ? "bg-ink text-flood" : "text-zinc-600 hover:bg-zinc-200 hover:text-ink")}
+          className={cn("rounded-lg px-3 py-2 text-sm font-semibold transition", active(n.href) ? "bg-ink text-white" : "text-zinc-600 hover:bg-zinc-200 hover:text-ink")}
         >
           {n.label}
         </Link>
@@ -76,8 +76,8 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[232px_1fr]">
       <aside className="hidden border-r border-zinc-200 bg-white p-4 lg:flex lg:flex-col">
-        <Link href="/" className="mb-6 block px-3 font-display text-xl font-extrabold uppercase">
-          Boundary<span className="text-pitch-600">Box</span> <span className="text-xs text-zinc-500">admin</span>
+        <Link href="/" className="mb-6 block px-3 font-display text-xl font-semibold">
+          Boundary Box <span className="text-xs text-zinc-500">admin</span>
         </Link>
         {nav}
         <div className="mt-auto border-t border-zinc-200 px-3 pt-4 text-xs text-zinc-500">
@@ -87,8 +87,8 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
         </div>
       </aside>
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/90 px-4 backdrop-blur lg:hidden">
-        <Link href={role === "OWNER" ? "/admin" : "/admin/schedule"} className="font-display text-lg font-extrabold uppercase">
-          Boundary<span className="text-pitch-600">Box</span>
+        <Link href={role === "OWNER" ? "/admin" : "/admin/schedule"} className="font-display text-lg font-semibold">
+          Boundary Box
         </Link>
         <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-bold uppercase text-zinc-600">{role === "OWNER" ? "Owner" : "Staff"}</span>
       </header>
@@ -100,7 +100,7 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-zinc-300" />
             <nav aria-label="All admin pages" className="grid grid-cols-2 gap-2">
               {items.map((n) => (
-                <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} className={cn("rounded-2xl px-4 py-3.5 text-[15px] font-semibold", active(n.href) ? "bg-ink text-flood" : "bg-zinc-100 text-ink")}>
+                <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} className={cn("rounded-2xl px-4 py-3.5 text-[15px] font-semibold", active(n.href) ? "bg-ink text-white" : "bg-zinc-100 text-ink")}>
                   {n.label}
                 </Link>
               ))}
@@ -123,8 +123,8 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
           { href: "/admin/bookings", label: "Bookings", Icon: ListIcon },
           { href: "/admin/walk-in", label: "Walk-in", Icon: UserIcon },
         ].map(({ href, label, Icon }) => (
-          <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold transition", active(href) ? "text-pitch-600" : "text-zinc-500")}>
-            <span className={cn("grid h-8 w-12 place-items-center rounded-full transition", active(href) && "bg-flood/40")}>
+          <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold transition", active(href) ? "text-ink" : "text-zinc-500")}>
+            <span className={cn("grid h-8 w-12 place-items-center rounded-full transition", active(href) && "bg-surface-high")}>
               <Icon className="size-5" />
             </span>
             {label}
@@ -142,7 +142,7 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
 export function PageHeader({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <h1 className="font-display text-[28px] font-extrabold uppercase leading-none sm:text-4xl">{title}</h1>
+      <h1 className="font-display text-[28px] font-semibold leading-none sm:text-4xl">{title}</h1>
       {children && <div className="flex flex-wrap gap-2">{children}</div>}
     </div>
   );

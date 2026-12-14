@@ -20,7 +20,7 @@ export function RefundAttention({ rows }: { rows: Row[] }) {
   if (!rows.length) return null;
   return (
     <section className="mb-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 sm:p-5" data-testid="refund-attention">
-      <h2 className="font-display text-xl font-bold uppercase">Refunds needing attention</h2>
+      <h2 className="font-display text-xl font-semibold">Refunds needing attention</h2>
       <p className="mt-1 text-sm text-zinc-700">
         These refunds failed again and again, so automatic retries stopped. Refund each one from the Razorpay dashboard, then press
         &ldquo;Mark refunded&rdquo;.

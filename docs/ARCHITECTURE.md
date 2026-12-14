@@ -43,7 +43,7 @@ New customers get a first-booking discount (default 10 %), limited to one per mo
 | Database | PostgreSQL. Live: any Postgres via `DATABASE_URL` (Supabase intended). Local/demo: PGlite (Postgres compiled to WASM) | `db/client.ts` |
 | ORM | Drizzle ORM 0.45 for queries; raw SQL files for migrations | `db/schema.ts`, `db/migrations/` |
 | Validation | Zod 4 | `lib/validation.ts` and inline in routes |
-| Styling | Tailwind CSS 4; custom components (no shadcn/ui); fonts Barlow Condensed + Inter via `next/font` | `app/globals.css`, `components/ui/` |
+| Styling | Tailwind CSS 4; custom components (no shadcn/ui); font Poppins via `next/font` | `app/globals.css`, `components/ui/` |
 | Customer auth | Phone OTP → signed httpOnly cookie (30 min); trusted-device cookie (90 days) | `lib/auth/phone.ts`, `lib/auth/trusted-device.ts` |
 | Admin auth | bcrypt passwords, DB-backed sessions, CSRF double-submit, phone-code 2FA, recovery codes | `lib/auth/admin.ts`, `lib/auth/admin-core.ts` |
 | Payments | Razorpay (Orders, Checkout, Webhooks, Refunds) or a local mock with the same signatures | `lib/providers/payment.ts` |
