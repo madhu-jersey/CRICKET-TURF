@@ -248,6 +248,16 @@ test("CSV export: a cancelled booking has empty balance cells", async () => {
   expect(await cells()).toEqual(["CANCELLED", "", ""]);
 });
 
+test("the demo login hint shows on localhost only, not on a hosted demo", async ({ request }) => {
+  const local = await request.get(`${BASE}/admin/login`);
+  expect(await local.text()).toContain("Demo logins");
+  const hosted = await request.get(`${BASE}/admin/login`, { headers: { host: "demo.example.com" } });
+  expect(hosted.status()).toBe(200);
+  const html = await hosted.text();
+  expect(html).toContain("Owner login");
+  expect(html).not.toContain("Demo logins");
+});
+
 test("SEC-19 oversized request bodies are rejected", async ({ request }) => {
   const r = await request.post(`${BASE}/api/otp/send`, { data: { phone: "9876543210", pad: "a".repeat(50_000) } });
   expect(r.status()).toBe(400);
