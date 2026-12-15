@@ -30,13 +30,13 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   return (
     <>
       <Link href="/admin/customers" className="text-sm font-semibold underline">← Customers</Link>
-      <PageHeader title={c.name} />
+      <PageHeader title={c.name} back={{ href: "/admin/customers", label: "Customers" }} />
       <CustomerControls id={c.id} isBlocked={c.isBlocked} blockedReason={c.blockedReason} whatsappOptIn={c.whatsappOptIn} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card><p className="text-sm text-zinc-500">Phone</p><a href={`tel:${c.phone}`} className="font-semibold underline">{c.phone}</a></Card>
-        <Card><p className="text-sm text-zinc-500">Bookings</p><p className="font-display text-3xl font-semibold">{rows.length}</p></Card>
-        <Card><p className="text-sm text-zinc-500">Total spent</p><p className="font-display text-3xl font-semibold">{inr(spent)}</p></Card>
-        <Card><p className="text-sm text-zinc-500">WhatsApp</p><p className="font-semibold">{c.whatsappOptIn ? `Opted in${c.optInAt ? ` on ${formatDate(c.optInAt)}` : ""}` : "Not opted in"}</p><p className="text-xs text-zinc-500">Customer since {formatDate(c.createdAt)}</p></Card>
+        <Card><p className="text-sm text-muted">Phone</p><a href={`tel:${c.phone}`} className="font-semibold underline">{c.phone}</a></Card>
+        <Card><p className="text-sm text-muted">Bookings</p><p className="font-display text-3xl font-semibold">{rows.length}</p></Card>
+        <Card><p className="text-sm text-muted">Total spent</p><p className="font-display text-3xl font-semibold">{inr(spent)}</p></Card>
+        <Card><p className="text-sm text-muted">WhatsApp</p><p className="font-semibold">{c.whatsappOptIn ? `Opted in${c.optInAt ? ` on ${formatDate(c.optInAt)}` : ""}` : "Not opted in"}</p><p className="text-xs text-muted">Customer since {formatDate(c.createdAt)}</p></Card>
       </div>
       <BookingsTable
         role={admin.role}

@@ -13,7 +13,7 @@ async function login(page: Page) {
   await page.getByLabel("Login code").fill(code);
   await page.getByRole("button", { name: "Verify code" }).click();
   // The first two-step login on this server shows the recovery codes once. [SEC-41]
-  const overview = page.getByRole("heading", { name: "Overview" });
+  const overview = page.getByRole("heading", { name: "Today", exact: true });
   const codes = page.getByTestId("recovery-codes");
   await expect(overview.or(codes)).toBeVisible();
   if (await codes.isVisible()) {

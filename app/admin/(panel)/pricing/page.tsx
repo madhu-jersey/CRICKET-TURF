@@ -21,15 +21,15 @@ export default async function PricingPage() {
   const today = istDateKey(new Date());
   return (
     <>
-      <PageHeader title="Pricing" />
+      <PageHeader title="Prices" sub="Hourly prices for each court." back={{ href: "/admin/settings", label: "Settings" }} />
       <PricingEditor
         courts={courts.map((c) => ({ id: c.id, name: c.name, sport: c.sport }))}
         rules={rules.map((r) => ({ courtId: r.courtId, dayType: r.dayType, startTime: r.startTime, endTime: r.endTime, pricePerSlot: r.pricePerSlot }))}
       />
       <Card title="Holidays (charged at holiday rates)" className="mt-6">
         <HolidayForm />
-        <ul className="mt-4 divide-y divide-zinc-100">
-          {holidays.length === 0 && <li className="py-2 text-sm text-zinc-500">No holidays yet.</li>}
+        <ul className="mt-4 divide-y divide-line">
+          {holidays.length === 0 && <li className="py-2 text-sm text-muted">No holidays yet.</li>}
           {holidays.map((h) => (
             <li key={h.id} className={`flex items-center justify-between py-2 text-sm ${h.date < today ? "opacity-50" : ""}`}>
               <span><strong>{formatDate(istToUtc(h.date, 720))}</strong> — {h.name}</span>

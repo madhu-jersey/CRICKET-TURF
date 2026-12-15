@@ -99,7 +99,7 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
 
   return (
     <form onSubmit={submit} className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+      <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label htmlFor="wi-court">Court</Label>
@@ -112,9 +112,9 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
             <Input id="wi-date" type="date" value={date} onChange={(e) => { setDate(e.target.value); setTimes([]); }} className="h-10 text-sm" />
           </div>
         </div>
-        <p className="mt-4 text-sm font-semibold" data-testid="walkin-grid-state" data-selection={selection ? `${selection.courtId}|${selection.date}` : ""} data-grid-for={slots && grid ? `${grid.courtId}|${grid.date}` : ""}>Slots <span className="font-normal text-zinc-500">(tap to select, tap next to extend)</span></p>
-        {!slots && <div className="mt-2 h-32 animate-pulse rounded-xl bg-zinc-100" />}
-        {slots && slots.length === 0 && <p className="mt-2 text-sm text-zinc-500">No slots for this date.</p>}
+        <p className="mt-4 text-sm font-semibold" data-testid="walkin-grid-state" data-selection={selection ? `${selection.courtId}|${selection.date}` : ""} data-grid-for={slots && grid ? `${grid.courtId}|${grid.date}` : ""}>Slots <span className="font-normal text-muted">(tap to select, tap next to extend)</span></p>
+        {!slots && <div className="mt-2 h-32 animate-pulse rounded-xl bg-surface-low" />}
+        {slots && slots.length === 0 && <p className="mt-2 text-sm text-muted">No slots for this date.</p>}
         <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
           {slots?.map((s) => {
             const sel = times.includes(s.time);
@@ -126,7 +126,7 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
                   aria-pressed={sel}
                   data-time={s.time}
                   onClick={() => toggle(s)}
-                  className={cn("h-14 w-full rounded-lg border text-xs", sel ? "border-ink bg-ink text-white" : s.state === "AVAILABLE" ? "border-zinc-300 hover:border-ink" : "border-transparent bg-zinc-100 text-zinc-400")}
+                  className={cn("h-14 w-full rounded-lg border text-xs", sel ? "border-ink bg-brand text-white" : s.state === "AVAILABLE" ? "border-line hover:border-ink" : "border-transparent bg-surface-low text-haze")}
                 >
                   <span className="block font-bold">{s.label}</span>
                   {s.state === "AVAILABLE" ? inr(s.price) : s.state.toLowerCase()}
@@ -137,12 +137,12 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
         </ul>
       </section>
 
-      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
-        {done && <Alert tone="success">Booked <strong className="font-mono">{done.code}</strong>. <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-semibold underline" href={`/admin/bookings?q=${done.code}`}>View</a></Alert>}
+      <section className="space-y-3 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        {done && <Alert tone="success">Booked <strong className="font-sans tracking-wide">{done.code}</strong>. <a className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-semibold underline" href={`/admin/bookings?q=${done.code}`}>View</a></Alert>}
         <fieldset className="flex gap-2 text-sm">
           <legend className="sr-only">Source</legend>
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-zinc-200 px-3 has-[:checked]:border-ink"><input type="radio" className="h-5 w-5" checked={source === "WALK_IN"} onChange={() => setSource("WALK_IN")} />Walk-in</label>
-          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-zinc-200 px-3 has-[:checked]:border-ink"><input type="radio" className="h-5 w-5" checked={source === "PHONE"} onChange={() => setSource("PHONE")} />Phone</label>
+          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-line px-3 has-[:checked]:border-ink"><input type="radio" className="h-5 w-5" checked={source === "WALK_IN"} onChange={() => setSource("WALK_IN")} />Walk-in</label>
+          <label className="flex min-h-11 flex-1 items-center gap-2 rounded-xl border border-line px-3 has-[:checked]:border-ink"><input type="radio" className="h-5 w-5" checked={source === "PHONE"} onChange={() => setSource("PHONE")} />Phone</label>
         </fieldset>
         <div>
           <Label htmlFor="wi-name">Customer name</Label>
@@ -171,9 +171,9 @@ export function WalkInForm({ courts, initial }: { courts: { id: string; name: st
           <Label htmlFor="wi-notes">Notes</Label>
           <Input id="wi-notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} className="h-10" />
         </div>
-        <div className="rounded-xl bg-zinc-50 p-3 text-sm">
+        <div className="rounded-xl bg-surface-low p-3 text-sm">
           <div className="flex justify-between"><span>Total ({selected.length} hr)</span><strong>{inr(total)}</strong></div>
-          <div className="flex justify-between text-zinc-600"><span>Balance after this</span><span>{inr(Math.max(0, total - Number(amount || 0)))}</span></div>
+          <div className="flex justify-between text-muted"><span>Balance after this</span><span>{inr(Math.max(0, total - Number(amount || 0)))}</span></div>
         </div>
         {error && <Alert>{error}</Alert>}
         <Button type="submit" variant="dark" size="lg" className="w-full" disabled={!selected.length} loading={busy} data-testid="walkin-submit">Create booking</Button>

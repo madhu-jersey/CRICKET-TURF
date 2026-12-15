@@ -28,7 +28,8 @@ let close: () => Promise<void>;
 let testDb: TestDb;
 let cricketId: string;
 const NOW = new Date();
-const DATE = addDays(istDateKey(NOW), 10);
+// 10 days out, moved a day later if that lands on the seeded Christmas holiday (holiday prices).
+const DATE = ((d) => (d.slice(5) === "12-25" ? addDays(d, 1) : d))(addDays(istDateKey(NOW), 10));
 
 beforeEach(async () => {
   await flushBackground();

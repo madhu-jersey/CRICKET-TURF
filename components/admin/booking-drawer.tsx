@@ -87,46 +87,46 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <aside role="dialog" aria-modal="true" aria-labelledby="drawer-title" className="h-full w-full max-w-md overflow-y-auto bg-white p-5 shadow-2xl">
+      <aside role="dialog" aria-modal="true" aria-labelledby="drawer-title" className="h-full w-full max-w-md overflow-y-auto bg-surface p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase text-zinc-500">Booking</p>
-            <h2 id="drawer-title" className="font-mono text-2xl font-bold">{b?.bookingCode ?? "…"}</h2>
+            <p className="text-xs font-semibold uppercase text-muted">Booking</p>
+            <h2 id="drawer-title" className="font-sans tracking-wide text-2xl font-bold">{b?.bookingCode ?? "…"}</h2>
           </div>
-          <button onClick={onClose} className="min-h-11 rounded-lg border border-zinc-300 px-4 text-sm font-semibold" autoFocus>Close</button>
+          <button onClick={onClose} className="min-h-11 rounded-lg border border-line px-4 text-sm font-semibold" autoFocus>Close</button>
         </div>
         {error && <Alert className="mt-4">{error}</Alert>}
         {msg && <Alert tone="success" className="mt-4">{msg}</Alert>}
-        {!d && !error && <div className="mt-6 h-40 animate-pulse rounded-xl bg-zinc-100" />}
+        {!d && !error && <div className="mt-6 h-40 animate-pulse rounded-xl bg-surface-low" />}
         {d && b && (
           <>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <StatusBadge status={b.status} />
-              <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-bold">{b.source.replace("_", "-")}</span>
+              <span className="rounded-full bg-surface-low px-2 py-0.5 text-xs font-bold">{b.source.replace("_", "-")}</span>
             </div>
             {d.pass && (
               <div className="mt-4 rounded-xl bg-surface-high p-4 text-sm" data-testid="drawer-pass">
                 <p className="font-bold">Monthly pass, day {b.passDay} of 30</p>
                 <p>{d.pass.dates}</p>
                 <p>{d.pass.daysLeft} {d.pass.daysLeft === 1 ? "day" : "days"} left to play</p>
-                {b.passDay !== 1 && <p>Pass code <span className="font-mono">{d.pass.leadCode}</span>. {d.pass.balancePaid ? "The balance is paid." : <strong>Balance {inr(d.pass.balance)} not paid yet. Search the pass code in Bookings to record it.</strong>}</p>}
+                {b.passDay !== 1 && <p>Pass code <span className="font-sans tracking-wide">{d.pass.leadCode}</span>. {d.pass.balancePaid ? "The balance is paid." : <strong>Balance {inr(d.pass.balance)} not paid yet. Search the pass code in Bookings to record it.</strong>}</p>}
               </div>
             )}
             <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
-              <div className="col-span-2"><dt className="text-zinc-500">When</dt><dd className="font-semibold">{fmt.format(new Date(b.startAt))} – {fmtT.format(new Date(b.endAt))}</dd></div>
-              <div><dt className="text-zinc-500">Court</dt><dd className="font-semibold">{d.courtName}</dd></div>
-              <div><dt className="text-zinc-500">Customer</dt><dd className="font-semibold">{d.customer.name}</dd></div>
-              <div><dt className="text-zinc-500">Phone</dt><dd><a className="font-semibold underline" href={`tel:${d.customer.phone}`}>{d.customer.phone}</a></dd></div>
-              <div><dt className="text-zinc-500">WhatsApp</dt><dd className="font-semibold">{d.customer.whatsappOptIn ? "Opted in" : "No"}</dd></div>
-              <div><dt className="text-zinc-500">Total</dt><dd className="font-semibold">{inr(b.totalAmount)}{b.discountAmount > 0 && <span className="block text-xs text-emerald-700">after {inr(b.discountAmount)} new-customer discount</span>}</dd></div>
-              <div><dt className="text-zinc-500">Collected (net)</dt><dd className="font-semibold">{inr(d.paid)}</dd></div>
-              <div><dt className="text-zinc-500">Balance</dt><dd className="font-semibold">{b.balancePaidAt ? "Paid" : balanceApplies(b.status) ? inr(b.balanceAmount) : "—"}</dd></div>
-              <div><dt className="text-zinc-500">Refunded</dt><dd className="font-semibold">{inr(b.refundAmount)}</dd></div>
+              <div className="col-span-2"><dt className="text-muted">When</dt><dd className="font-semibold">{fmt.format(new Date(b.startAt))} – {fmtT.format(new Date(b.endAt))}</dd></div>
+              <div><dt className="text-muted">Court</dt><dd className="font-semibold">{d.courtName}</dd></div>
+              <div><dt className="text-muted">Customer</dt><dd className="font-semibold">{d.customer.name}</dd></div>
+              <div><dt className="text-muted">Phone</dt><dd><a className="font-semibold underline" href={`tel:${d.customer.phone}`}>{d.customer.phone}</a></dd></div>
+              <div><dt className="text-muted">WhatsApp</dt><dd className="font-semibold">{d.customer.whatsappOptIn ? "Opted in" : "No"}</dd></div>
+              <div><dt className="text-muted">Total</dt><dd className="font-semibold">{inr(b.totalAmount)}{b.discountAmount > 0 && <span className="block text-xs text-emerald-700">after {inr(b.discountAmount)} new-customer discount</span>}</dd></div>
+              <div><dt className="text-muted">Collected (net)</dt><dd className="font-semibold">{inr(d.paid)}</dd></div>
+              <div><dt className="text-muted">Balance</dt><dd className="font-semibold">{b.balancePaidAt ? "Paid" : balanceApplies(b.status) ? inr(b.balanceAmount) : "—"}</dd></div>
+              <div><dt className="text-muted">Refunded</dt><dd className="font-semibold">{inr(b.refundAmount)}</dd></div>
               {b.refundPendingAmount > 0 && (
-                <div className="col-span-2" data-testid="refund-pending"><dt className="text-zinc-500">Refund pending</dt><dd className="font-semibold text-amber-700">{inr(b.refundPendingAmount)} — the payment provider refused it; retried automatically every 15 minutes</dd></div>
+                <div className="col-span-2" data-testid="refund-pending"><dt className="text-muted">Refund pending</dt><dd className="font-semibold text-amber-700">{inr(b.refundPendingAmount)} — the payment provider refused it; retried automatically every 15 minutes</dd></div>
               )}
-              {b.cancelReason && <div className="col-span-2"><dt className="text-zinc-500">Cancel reason</dt><dd>{b.cancelReason}</dd></div>}
-              {b.notes && <div className="col-span-2"><dt className="text-zinc-500">Notes</dt><dd>{b.notes}</dd></div>}
+              {b.cancelReason && <div className="col-span-2"><dt className="text-muted">Cancel reason</dt><dd>{b.cancelReason}</dd></div>}
+              {b.notes && <div className="col-span-2"><dt className="text-muted">Notes</dt><dd>{b.notes}</dd></div>}
             </dl>
 
             <div className="mt-6 space-y-3">
@@ -177,7 +177,7 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
                 >
                   <fieldset>
                     <legend className="mb-2 text-sm font-semibold">Refund ({inr(d.paid)} collected)</legend>
-                    {role !== "OWNER" && <p className="mb-2 text-xs text-zinc-600">Only the owner can give refunds.</p>}
+                    {role !== "OWNER" && <p className="mb-2 text-xs text-muted">Only the owner can give refunds.</p>}
                     {(role === "OWNER" ? (["FULL", "PARTIAL", "NONE"] as const) : (["NONE"] as const)).map((m) => (
                       <label key={m} className="mr-4 inline-flex items-center gap-1.5 text-sm">
                         <input type="radio" name="refund" value={m} checked={refundMode === m} onChange={() => setRefundMode(m)} />
@@ -218,19 +218,19 @@ export function BookingDrawer({ id, onClose, role }: { id: string | null; onClos
               )}
             </div>
 
-            <h3 className="mt-8 text-sm font-bold uppercase tracking-wider text-zinc-500">Payments</h3>
-            <ul className="mt-2 divide-y divide-zinc-100 text-sm">
-              {d.payments.length === 0 && <li className="py-2 text-zinc-500">None</li>}
+            <h3 className="mt-8 text-sm font-bold text-muted">Payments</h3>
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {d.payments.length === 0 && <li className="py-2 text-muted">None</li>}
               {d.payments.map((p) => (
                 <li key={p.id} className="flex justify-between gap-3 py-2">
-                  <span>{p.kind.toLowerCase()} · {p.provider}{p.providerPaymentId ? <span className="block font-mono text-xs text-zinc-500">{p.providerPaymentId}</span> : null}</span>
+                  <span>{p.kind.toLowerCase()} · {p.provider}{p.providerPaymentId ? <span className="block font-sans tracking-wide text-xs text-muted">{p.providerPaymentId}</span> : null}</span>
                   <span className="text-right"><strong>{inr(p.amount)}</strong> <StatusBadge status={p.status} />{p.refundAmount > 0 && <span className="block text-xs text-sky-700">−{inr(p.refundAmount)} refunded</span>}</span>
                 </li>
               ))}
             </ul>
-            <h3 className="mt-6 text-sm font-bold uppercase tracking-wider text-zinc-500">Messages</h3>
-            <ul className="mt-2 divide-y divide-zinc-100 text-sm">
-              {d.messages.length === 0 && <li className="py-2 text-zinc-500">None</li>}
+            <h3 className="mt-6 text-sm font-bold text-muted">Messages</h3>
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {d.messages.length === 0 && <li className="py-2 text-muted">None</li>}
               {d.messages.map((m) => (
                 <li key={m.id} className="flex justify-between py-2"><span>{m.template}</span><StatusBadge status={m.status} /></li>
               ))}

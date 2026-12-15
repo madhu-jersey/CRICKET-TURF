@@ -19,7 +19,7 @@ export function AccountForms({ email }: { email: string }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <form
-        className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5"
+        className="space-y-3 rounded-2xl border border-line bg-surface p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -37,7 +37,7 @@ export function AccountForms({ email }: { email: string }) {
           }
         }}
       >
-        <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500">Change password</h2>
+        <h2 className="text-sm font-bold text-muted">Change password</h2>
         <input type="hidden" autoComplete="username" value={email} readOnly />
         <div>
           <Label htmlFor="a-cur">Current password</Label>
@@ -52,7 +52,7 @@ export function AccountForms({ email }: { email: string }) {
       </form>
 
       <form
-        className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5"
+        className="space-y-3 rounded-2xl border border-line bg-surface p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           setPhoneMsg(null);
@@ -66,7 +66,7 @@ export function AccountForms({ email }: { email: string }) {
           }
         }}
       >
-        <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500">Phone for login codes</h2>
+        <h2 className="text-sm font-bold text-muted">Phone for login codes</h2>
         <div>
           <Label htmlFor="a-phone">Mobile (10 digits)</Label>
           <Input id="a-phone" type="tel" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} required className="h-10" />

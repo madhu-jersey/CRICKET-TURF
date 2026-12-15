@@ -13,7 +13,7 @@ export default async function TeamPage() {
   const users = await db.select().from(schema.adminUsers).orderBy(asc(schema.adminUsers.createdAt));
   return (
     <>
-      <PageHeader title="Team" />
+      <PageHeader title="Staff logins" sub="Who can sign in to this dashboard." back={{ href: "/admin/settings", label: "Settings" }} />
       <TeamManager
         users={users.map((u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, isActive: u.isActive, phone: u.phone ? maskPhone(u.phone) : null, mustChangePassword: u.mustChangePassword }))}
       />

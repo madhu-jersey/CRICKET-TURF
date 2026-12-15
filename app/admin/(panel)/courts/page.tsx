@@ -12,7 +12,7 @@ export default async function CourtsPage() {
   const [courts, hours] = await Promise.all([listCourts(db), db.select().from(schema.operatingHours)]);
   return (
     <>
-      <PageHeader title="Courts & hours" />
+      <PageHeader title="Opening hours" sub="When each court opens and closes, day by day." back={{ href: "/admin/settings", label: "Settings" }} />
       <div className="grid gap-4 xl:grid-cols-2">
         {courts.map((c) => (
           <CourtEditor

@@ -90,7 +90,7 @@ export function GalleryManager({ images: initial }: { images: Img[] }) {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={upload} className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-4 sm:grid-cols-[1fr_1fr_160px_auto] sm:items-end sm:p-5">
+      <form onSubmit={upload} className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[1fr_1fr_160px_auto] sm:items-end sm:p-5">
         <div>
           <Label htmlFor="g-file">Photo (JPG, PNG, WebP · max 4 MB)</Label>
           <input id="g-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="min-h-11 py-1 block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-ink file:px-3 file:py-2 file:text-sm file:font-bold file:text-white" />
@@ -110,7 +110,7 @@ export function GalleryManager({ images: initial }: { images: Img[] }) {
         <Button type="submit" variant="dark" className="h-10" loading={uploading}>Upload</Button>
       </form>
       {error && <Alert>{error}</Alert>}
-      <p className="text-sm text-zinc-500">Drag photos to reorder (or use the arrows). Featured photos appear on the home page (first 6). {saving && "Saving order…"}</p>
+      <p className="text-sm text-muted">Drag photos to reorder (or use the arrows). Featured photos appear on the home page (first 6). {saving && "Saving order…"}</p>
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {images.map((img, i) => (
           <li
@@ -130,9 +130,9 @@ export function GalleryManager({ images: initial }: { images: Img[] }) {
               setDragId(null);
               void persistOrder(images);
             }}
-            className={cn("overflow-hidden rounded-2xl border border-zinc-200 bg-white", dragId === img.id && "opacity-50 ring-2 ring-coal")}
+            className={cn("overflow-hidden rounded-2xl border border-line bg-surface", dragId === img.id && "opacity-50 ring-2 ring-coal")}
           >
-            <div className="relative aspect-[16/10] cursor-grab bg-zinc-100">
+            <div className="relative aspect-[16/10] cursor-grab bg-surface-low">
               <Image src={img.url} alt={img.alt} fill sizes="(min-width:1280px) 33vw, (min-width:640px) 50vw, 100vw" className="object-cover" />
               <span className="absolute left-2 top-2 rounded bg-black/60 px-2 py-0.5 text-xs font-bold text-white">#{i + 1}</span>
             </div>
@@ -146,8 +146,8 @@ export function GalleryManager({ images: initial }: { images: Img[] }) {
                 </Select>
                 <label className="flex min-h-11 items-center gap-2 text-xs font-semibold md:min-h-0"><input type="checkbox" className="h-5 w-5" checked={img.isFeatured} onChange={(e) => update(img.id, { isFeatured: e.target.checked })} />Featured</label>
                 <span className="ml-auto flex gap-1">
-                  <button type="button" aria-label="Move earlier" onClick={() => move(img.id, -1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-zinc-300 px-2 text-sm md:min-h-0 md:min-w-0">↑</button>
-                  <button type="button" aria-label="Move later" onClick={() => move(img.id, 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-zinc-300 px-2 text-sm md:min-h-0 md:min-w-0">↓</button>
+                  <button type="button" aria-label="Move earlier" onClick={() => move(img.id, -1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-line px-2 text-sm md:min-h-0 md:min-w-0">↑</button>
+                  <button type="button" aria-label="Move later" onClick={() => move(img.id, 1)} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-line px-2 text-sm md:min-h-0 md:min-w-0">↓</button>
                   <button type="button" onClick={() => remove(img.id)} className="inline-flex min-h-11 items-center rounded border border-red-300 px-3 text-xs font-bold text-red-700 md:min-h-0">Delete</button>
                 </span>
               </div>

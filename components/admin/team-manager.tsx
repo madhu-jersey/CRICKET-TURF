@@ -28,16 +28,16 @@ export function TeamManager({ users }: { users: U[] }) {
   return (
     <div className="space-y-6">
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      <ul className="divide-y divide-zinc-100 rounded-2xl border border-zinc-200 bg-white">
+      <ul className="divide-y divide-line rounded-2xl border border-line bg-surface">
         {users.map((u) => (
           <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
             <div>
               <p className="font-semibold">
-                {u.name} <span className="ml-1 rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-bold">{u.role.toLowerCase()}</span>
+                {u.name} <span className="ml-1 rounded-full bg-surface-low px-2 py-0.5 text-xs font-bold">{u.role.toLowerCase()}</span>
                 {!u.isActive && <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-800">disabled</span>}
                 {u.mustChangePassword && <span className="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">must change password</span>}
               </p>
-              <p className="text-zinc-500">{u.email} · {u.phone ?? "no phone"}</p>
+              <p className="text-muted">{u.email} · {u.phone ?? "no phone"}</p>
             </div>
             {u.role === "STAFF" && (
               <div className="flex flex-wrap gap-2">
@@ -63,7 +63,7 @@ export function TeamManager({ users }: { users: U[] }) {
       </ul>
 
       <form
-        className="grid gap-3 rounded-2xl border border-zinc-200 bg-white p-5 sm:grid-cols-2"
+        className="grid gap-3 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
@@ -80,7 +80,7 @@ export function TeamManager({ users }: { users: U[] }) {
           }
         }}
       >
-        <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500 sm:col-span-2">Add staff</h2>
+        <h2 className="text-sm font-bold text-muted sm:col-span-2">Add staff</h2>
         <div>
           <Label htmlFor="t-name">Name</Label>
           <Input id="t-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required className="h-10" />

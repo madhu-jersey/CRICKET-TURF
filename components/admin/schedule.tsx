@@ -93,23 +93,23 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex overflow-hidden rounded-lg border border-zinc-300 bg-white text-sm font-semibold">
+        <div className="flex overflow-hidden rounded-lg border border-line bg-surface text-sm font-semibold">
           {(["day", "week"] as const).map((v) => (
-            <button key={v} onClick={() => nav({ view: v, court: courtId })} aria-pressed={view === v} className={cn("min-h-11 min-w-14 px-3 md:min-h-0 md:py-1.5", view === v && "bg-ink text-white")}>
+            <button key={v} onClick={() => nav({ view: v, court: courtId })} aria-pressed={view === v} className={cn("min-h-11 min-w-14 px-3 md:min-h-0 md:py-1.5", view === v && "bg-brand text-white")}>
               {v === "day" ? "Day" : "Week"}
             </button>
           ))}
         </div>
-        <button onClick={() => nav({ date: addDays(date, view === "week" ? -7 : -1) })} className="min-h-11 min-w-11 rounded-lg border border-zinc-300 bg-white px-3 text-sm font-semibold md:min-h-0 md:py-1.5" aria-label={view === "week" ? "Previous week" : "Previous day"}>←</button>
-        <input type="date" value={date} onChange={(e) => e.target.value && nav({ date: e.target.value })} aria-label="Date" className="h-11 rounded-lg md:h-9 border border-zinc-300 bg-white px-2 text-sm" />
-        <button onClick={() => nav({ date: addDays(date, view === "week" ? 7 : 1) })} className="min-h-11 min-w-11 rounded-lg border border-zinc-300 bg-white px-3 text-sm font-semibold md:min-h-0 md:py-1.5" aria-label={view === "week" ? "Next week" : "Next day"}>→</button>
-        <button onClick={() => nav({ date: today })} className="min-h-11 min-w-11 rounded-lg border border-zinc-300 bg-white px-3 text-sm font-semibold md:min-h-0 md:py-1.5">Today</button>
+        <button onClick={() => nav({ date: addDays(date, view === "week" ? -7 : -1) })} className="min-h-11 min-w-11 rounded-lg border border-line bg-surface px-3 text-sm font-semibold md:min-h-0 md:py-1.5" aria-label={view === "week" ? "Previous week" : "Previous day"}>←</button>
+        <input type="date" value={date} onChange={(e) => e.target.value && nav({ date: e.target.value })} aria-label="Date" className="h-11 rounded-lg md:h-9 border border-line bg-surface px-2 text-sm" />
+        <button onClick={() => nav({ date: addDays(date, view === "week" ? 7 : 1) })} className="min-h-11 min-w-11 rounded-lg border border-line bg-surface px-3 text-sm font-semibold md:min-h-0 md:py-1.5" aria-label={view === "week" ? "Next week" : "Next day"}>→</button>
+        <button onClick={() => nav({ date: today })} className="min-h-11 min-w-11 rounded-lg border border-line bg-surface px-3 text-sm font-semibold md:min-h-0 md:py-1.5">Today</button>
         {view === "week" && (
-          <select value={courtId} onChange={(e) => nav({ court: e.target.value })} aria-label="Court" className="h-11 rounded-lg md:h-9 border border-zinc-300 bg-white px-2 text-sm">
+          <select value={courtId} onChange={(e) => nav({ court: e.target.value })} aria-label="Court" className="h-11 rounded-lg md:h-9 border border-line bg-surface px-2 text-sm">
             {courts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         )}
-        <p className="ml-auto hidden text-xs text-zinc-500 md:block">Click an empty slot to add a walk-in{role === "OWNER" ? " or block it; drag down to block a range" : ""}.</p>
+        <p className="ml-auto hidden text-xs text-muted md:block">Click an empty slot to add a walk-in{role === "OWNER" ? " or block it; drag down to block a range" : ""}.</p>
       </div>
 
       {isPhone && view === "day" && courts.length > 1 && (
@@ -120,26 +120,26 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
               role="tab"
               aria-selected={phoneCourt === c.id}
               onClick={() => setPhoneCourt(c.id)}
-              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold", phoneCourt === c.id ? "border-ink bg-ink text-white" : "border-zinc-300 bg-white")}
+              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold", phoneCourt === c.id ? "border-ink bg-brand text-white" : "border-line bg-surface")}
             >
               {c.name}
             </button>
           ))}
         </div>
       )}
-      <p className="mb-2 text-xs text-zinc-500 md:hidden">Tap a free time to add a walk-in{role === "OWNER" ? " or block it" : ""}. Tap a booking to manage it.</p>
-      <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white" data-scroll-grid>
+      <p className="mb-2 text-xs text-muted md:hidden">Tap a free time to add a walk-in{role === "OWNER" ? " or block it" : ""}. Tap a booking to manage it.</p>
+      <div className="overflow-x-auto rounded-2xl border border-line bg-surface" data-scroll-grid>
         <div className="grid select-none" style={{ gridTemplateColumns: `56px repeat(${cols.length}, minmax(${view === "week" ? 92 : 120}px, 1fr))` }}>
-          <div className="sticky left-0 z-10 border-b border-zinc-200 bg-white" />
+          <div className="sticky left-0 z-10 border-b border-line bg-surface" />
           {cols.map((c) => (
-            <div key={c.key} className={cn("border-b border-l border-zinc-200 px-2 py-2 text-center text-sm font-bold", c.date === today && view === "week" && "bg-surface-high")}>
+            <div key={c.key} className={cn("border-b border-l border-line px-2 py-2 text-center text-sm font-bold", c.date === today && view === "week" && "bg-surface-high")}>
               {c.label}
-              {c.sub && <span className="block text-xs font-normal text-zinc-500">{c.sub}</span>}
+              {c.sub && <span className="block text-xs font-normal text-muted">{c.sub}</span>}
             </div>
           ))}
-          <div className="sticky left-0 z-10 bg-white">
+          <div className="sticky left-0 z-10 bg-surface">
             {rows.map((m) => (
-              <div key={m} style={{ height: ROW_H }} className="border-b border-zinc-100 pr-2 pt-1 text-right text-[11px] text-zinc-500">{formatMinutes(m)}</div>
+              <div key={m} style={{ height: ROW_H }} className="border-b border-line pr-2 pt-1 text-right text-[11px] text-muted">{formatMinutes(m)}</div>
             ))}
           </div>
           {cols.map((c) => {
@@ -150,7 +150,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
               .map((x) => ({ x, top: minutesIn(x.startAt, c.date), bottom: minutesIn(x.endAt, c.date) }))
               .filter((p) => p.bottom > dayStart && p.top < dayEnd);
             return (
-              <div key={c.key} className="relative border-l border-zinc-200" style={{ height: rows.length * ROW_H }}>
+              <div key={c.key} className="relative border-l border-line" style={{ height: rows.length * ROW_H }}>
                 {rows.map((m, i) => {
                   const open = isOpen(c, m);
                   const free = open && !occupied(c, m) && !isPast(c, m);
@@ -182,7 +182,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
                         }
                       }}
                       className={cn(
-                        "absolute inset-x-0 block border-b border-zinc-100 transition",
+                        "absolute inset-x-0 block border-b border-line transition",
                         !open && "bg-[repeating-linear-gradient(135deg,#f4f4f5_0_5px,#fff_5px_10px)]",
                         free && "hover:bg-surface-high",
                         inDrag && "bg-red-200",
@@ -204,7 +204,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
                     );
                   }
                   return (
-                    <button key={x.id} type="button" data-booking-id={x.id} onClick={() => setDrawer(x.id)} className={cn("absolute inset-x-1 overflow-hidden rounded-lg px-2 py-1 text-left text-[11px] shadow-sm hover:ring-2 hover:ring-ink", STATUS_CLS[x.status] ?? "bg-zinc-300")} style={style}>
+                    <button key={x.id} type="button" data-booking-id={x.id} onClick={() => setDrawer(x.id)} className={cn("absolute inset-x-1 overflow-hidden rounded-lg px-2 py-1 text-left text-[11px] shadow-sm hover:ring-2 hover:ring-ink", STATUS_CLS[x.status] ?? "bg-mist")} style={style}>
                       <strong className="block truncate">{x.name}</strong>
                       <span className="block truncate opacity-90">{x.code} · {x.source === "ONLINE" ? "online" : x.source.toLowerCase().replace("_", "-")}</span>
                     </button>
@@ -215,7 +215,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
           })}
         </div>
       </div>
-      <ul className="mt-3 flex flex-wrap gap-4 text-xs text-zinc-600">
+      <ul className="mt-3 flex flex-wrap gap-4 text-xs text-muted">
         <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-coal-2" />Confirmed</li>
         <li className="flex items-center gap-1.5"><span className="size-3 rounded border border-dashed border-amber-700 bg-amber-300" />Awaiting payment</li>
         <li className="flex items-center gap-1.5"><span className="size-3 rounded bg-zinc-400" />Completed</li>
@@ -225,11 +225,11 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
 
       {menu && (
         <div className="fixed inset-0 z-50 grid place-items-end bg-black/40 sm:place-items-center" onClick={(e) => e.target === e.currentTarget && setMenu(null)}>
-          <div role="dialog" aria-modal="true" aria-labelledby="slot-menu-title" className="w-full max-w-md rounded-t-2xl bg-white p-5 sm:rounded-2xl">
+          <div role="dialog" aria-modal="true" aria-labelledby="slot-menu-title" className="w-full max-w-md rounded-t-2xl bg-surface p-5 sm:rounded-2xl">
             <h2 id="slot-menu-title" className="font-display text-2xl font-semibold">
               {courts.find((c) => c.id === menu.courtId)?.name}
             </h2>
-            <p className="text-sm text-zinc-600">{relativeDayLabel(menu.date, today)} {formatDateShort(istToUtc(menu.date, 720))} · {formatMinutes(menu.start)} – {formatMinutes(menu.end)}</p>
+            <p className="text-sm text-muted">{relativeDayLabel(menu.date, today)} {formatDateShort(istToUtc(menu.date, 720))} · {formatMinutes(menu.start)} – {formatMinutes(menu.end)}</p>
             <Link
               href={`/admin/walk-in?court=${menu.courtId}&date=${menu.date}&times=${Array.from({ length: (menu.end - menu.start) / slotMin }, (_, i) => minutesToHHMM(menu.start + i * slotMin)).join(",")}`}
               className="mt-4 block rounded-xl bg-ink px-4 py-3 text-center font-bold text-white"
@@ -237,7 +237,7 @@ export function Schedule(props: { view: "day" | "week"; date: string; days: stri
               Create walk-in / phone booking
             </Link>
             {role === "OWNER" && (
-              <div className="mt-4 border-t border-zinc-200 pt-4">
+              <div className="mt-4 border-t border-line pt-4">
                 <p className="mb-2 text-sm font-semibold">…or block this time</p>
                 <BlockForm
                   compact

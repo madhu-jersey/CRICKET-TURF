@@ -64,7 +64,7 @@ export function PricingEditor({ courts, rules }: { courts: { id: string; name: s
   const court = courts.find((c) => c.id === courtId);
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_1.2fr]">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+      <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
         <div className="grid grid-cols-2 gap-3">
           <Select aria-label="Court" value={courtId} onChange={(e) => pick(e.target.value, dayType)} className="h-10 text-sm">
             {courts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -77,7 +77,7 @@ export function PricingEditor({ courts, rules }: { courts: { id: string; name: s
         </div>
         {/* Bands: one row of four on wider screens; on phones From/To, then price + remove, so the price
             box is never squeezed (it was 34 px wide on a phone). [SEC-63] */}
-        <div className="mt-4 hidden grid-cols-[1fr_1fr_7rem_2.75rem] gap-2 text-xs font-semibold uppercase text-zinc-500 sm:grid" aria-hidden>
+        <div className="mt-4 hidden grid-cols-[1fr_1fr_7rem_2.75rem] gap-2 text-xs font-semibold uppercase text-muted sm:grid" aria-hidden>
           <span>From</span>
           <span>To</span>
           <span>₹ / slot</span>
@@ -85,17 +85,17 @@ export function PricingEditor({ courts, rules }: { courts: { id: string; name: s
         </div>
         <div className="mt-2 space-y-3 text-sm sm:space-y-1">
           {bands.map((b, i) => (
-            <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-xl border border-zinc-200 p-2 sm:grid-cols-[1fr_1fr_7rem_2.75rem] sm:rounded-none sm:border-0 sm:p-0">
+            <div key={i} className="grid grid-cols-2 items-end gap-2 rounded-xl border border-line p-2 sm:grid-cols-[1fr_1fr_7rem_2.75rem] sm:rounded-none sm:border-0 sm:p-0">
               <label className="block min-w-0">
-                <span className="mb-1 block text-xs font-semibold text-zinc-500 sm:hidden">From</span>
+                <span className="mb-1 block text-xs font-semibold text-muted sm:hidden">From</span>
                 <Input type="time" step={1800} aria-label={`Band ${i + 1} start`} value={b.startTime} onChange={(e) => setBands(bands.map((x, k) => (k === i ? { ...x, startTime: e.target.value } : x)))} className="h-11 w-full min-w-0 text-sm sm:h-10" />
               </label>
               <label className="block min-w-0">
-                <span className="mb-1 block text-xs font-semibold text-zinc-500 sm:hidden">To</span>
+                <span className="mb-1 block text-xs font-semibold text-muted sm:hidden">To</span>
                 <Input type="time" step={1800} aria-label={`Band ${i + 1} end`} value={b.endTime === "24:00" ? "23:59" : b.endTime} onChange={(e) => setBands(bands.map((x, k) => (k === i ? { ...x, endTime: e.target.value } : x)))} className="h-11 w-full min-w-0 text-sm sm:h-10" />
               </label>
               <label className="block min-w-0">
-                <span className="mb-1 block text-xs font-semibold text-zinc-500 sm:hidden">₹ / slot</span>
+                <span className="mb-1 block text-xs font-semibold text-muted sm:hidden">₹ / slot</span>
                 <Input type="number" inputMode="numeric" min={0} aria-label={`Band ${i + 1} price`} value={b.pricePerSlot} onChange={(e) => setBands(bands.map((x, k) => (k === i ? { ...x, pricePerSlot: e.target.value } : x)))} className="h-11 w-full min-w-[5rem] text-sm sm:h-10" data-testid={`price-${i}`} />
               </label>
               <div className="flex justify-end sm:justify-center">
@@ -104,15 +104,15 @@ export function PricingEditor({ courts, rules }: { courts: { id: string; name: s
             </div>
           ))}
         </div>
-        {bands.length === 0 && <p className="mt-2 text-sm text-zinc-500">{dayType === "WEEKDAY" ? "No prices — slots will be unbookable." : `No ${dayType.toLowerCase()} prices — ${dayType === "HOLIDAY" ? "weekend" : "weekday"} prices apply.`}</p>}
+        {bands.length === 0 && <p className="mt-2 text-sm text-muted">{dayType === "WEEKDAY" ? "No prices — slots will be unbookable." : `No ${dayType.toLowerCase()} prices — ${dayType === "HOLIDAY" ? "weekend" : "weekday"} prices apply.`}</p>}
         <button type="button" onClick={() => setBands([...bands, { startTime: "18:00", endTime: "23:59", pricePerSlot: "" }])} className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold underline md:min-h-0">+ Add time band</button>
         <label className="mt-4 flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={applyToSport} onChange={(e) => setApplyToSport(e.target.checked)} />Apply to all {court?.sport === "PICKLEBALL" ? "pickleball" : "cricket"} courts</label>
         {error && <Alert className="mt-3">{error}</Alert>}
         {ok && <Alert tone="success" className="mt-3">{ok}</Alert>}
         <Button variant="dark" className="mt-4" onClick={save} loading={busy} data-testid="save-pricing">Save {dayType.toLowerCase()} prices</Button>
       </section>
-      <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
-        <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-zinc-500">Live preview — {court?.name}</h2>
+      <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+        <h2 className="mb-3 text-sm font-bold text-muted">Live preview — {court?.name}</h2>
         <div className="overflow-x-auto">
           <table className="text-xs">
             <thead>
@@ -123,8 +123,8 @@ export function PricingEditor({ courts, rules }: { courts: { id: string; name: s
             </thead>
             <tbody>
               {preview[0].prices.map((row, i) => (
-                <tr key={row.m} className="border-t border-zinc-100">
-                  <th scope="row" className="py-1 pr-2 text-left font-normal text-zinc-600">{formatMinutes(row.m)}</th>
+                <tr key={row.m} className="border-t border-line">
+                  <th scope="row" className="py-1 pr-2 text-left font-normal text-muted">{formatMinutes(row.m)}</th>
                   {preview.map((p) => {
                     const v = p.prices[i].p;
                     return <td key={p.d} className={cn("px-2 py-1 text-right tabular-nums", p.d === dayType && "bg-surface-high font-bold", v === null && "text-red-600")}>{v === null ? "—" : inr(v)}</td>;

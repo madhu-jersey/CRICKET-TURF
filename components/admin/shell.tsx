@@ -2,175 +2,164 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin/client";
 import { cn } from "@/lib/utils";
-import { CalendarIcon, UserIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, UserIcon } from "@/components/ui/icons";
 
-function HomeIcon(p: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>
-      <path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" />
-    </svg>
-  );
-}
-function ListIcon(p: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden {...p}>
-      <path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01" />
-    </svg>
-  );
-}
-function MenuIcon(p: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden {...p}>
-      <path d="M4 7h16M4 12h16M4 17h16" />
-    </svg>
-  );
-}
+type IconProps = React.SVGProps<SVGSVGElement>;
+const svg = (p: IconProps, d: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden {...p}>{d}</svg>
+);
+const TodayIcon = (p: IconProps) => svg(p, <><rect x="3.5" y="5" width="17" height="15.5" rx="3" /><path d="M8 3v4M16 3v4M3.5 10h17M8.5 14.5h3" /></>);
+const PlusIcon = (p: IconProps) => svg(p, <><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>);
+const SearchIcon = (p: IconProps) => svg(p, <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>);
+const MoneyIcon = (p: IconProps) => svg(p, <><rect x="3" y="6" width="18" height="12" rx="2.5" /><circle cx="12" cy="12" r="2.6" /><path d="M6.5 9.5v5M17.5 9.5v5" /></>);
+const GearIcon = (p: IconProps) => svg(p, <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></>);
 
-const NAV: { href: string; label: string; owner?: boolean }[] = [
-  { href: "/admin", label: "Overview", owner: true },
-  { href: "/admin/schedule", label: "Schedule" },
-  { href: "/admin/bookings", label: "Bookings" },
-  { href: "/admin/walk-in", label: "Walk-in / phone" },
-  { href: "/admin/blocked", label: "Blocked slots", owner: true },
-  { href: "/admin/pricing", label: "Pricing", owner: true },
-  { href: "/admin/courts", label: "Courts & hours", owner: true },
-  { href: "/admin/customers", label: "Customers", owner: true },
-  { href: "/admin/gallery", label: "Gallery", owner: true },
-  { href: "/admin/messages", label: "Message outbox", owner: true },
-  { href: "/admin/settings", label: "Settings", owner: true },
-  { href: "/admin/audit", label: "Audit log", owner: true },
-  { href: "/admin/team", label: "Team", owner: true },
-  { href: "/admin/account", label: "My account" },
-];
+/** The whole menu: three screens for staff, five for the owner. Everything else lives inside Settings. */
+const NAV = [
+  { href: "/admin", label: "Today", Icon: TodayIcon, match: ["/admin/schedule"] },
+  { href: "/admin/walk-in", label: "New booking", short: "New", Icon: PlusIcon },
+  { href: "/admin/bookings", label: "Find", Icon: SearchIcon },
+  { href: "/admin/money", label: "Money", Icon: MoneyIcon, owner: true },
+  {
+    href: "/admin/settings",
+    label: "Settings",
+    Icon: GearIcon,
+    owner: true,
+    match: ["/admin/pricing", "/admin/courts", "/admin/blocked", "/admin/gallery", "/admin/team", "/admin/customers", "/admin/messages", "/admin/audit"],
+  },
+] as const;
 
 export function AdminShell({ children, name, email, role }: { children: React.ReactNode; name: string; email: string; role: "OWNER" | "STAFF" }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
-  const items = NAV.filter((n) => !n.owner || role === "OWNER");
-  const active = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
+  const items = NAV.filter((n) => !("owner" in n) || role === "OWNER");
+  const active = (n: (typeof NAV)[number]) =>
+    n.href === "/admin" ? pathname === "/admin" || pathname.startsWith("/admin/schedule") : pathname.startsWith(n.href) || ("match" in n && n.match.some((m) => pathname.startsWith(m)));
 
   const logout = async () => {
     await adminApi("/api/admin/login", { method: "DELETE" }).catch(() => {});
     window.location.href = "/admin/login";
   };
 
-  const nav = (
-    <nav aria-label="Admin" className="flex flex-col gap-0.5">
-      {items.map((n) => (
-        <Link
-          key={n.href}
-          href={n.href}
-          aria-current={active(n.href) ? "page" : undefined}
-          className={cn("rounded-lg px-3 py-2 text-sm font-semibold transition", active(n.href) ? "bg-ink text-white" : "text-zinc-600 hover:bg-zinc-200 hover:text-ink")}
-        >
-          {n.label}
-        </Link>
-      ))}
-    </nav>
-  );
-
   return (
-    <div className="lg:grid lg:min-h-dvh lg:grid-cols-[232px_1fr]">
-      <aside className="hidden border-r border-zinc-200 bg-white p-4 lg:flex lg:flex-col">
-        <Link href="/" className="mb-6 block px-3 font-display text-xl font-semibold">
-          Boundary Box <span className="text-xs text-zinc-500">admin</span>
+    <div className="min-h-dvh bg-page text-ink lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
+        <Link href="/admin" className="mb-8 block px-3">
+          <span className="block text-[13px] text-muted">{role === "OWNER" ? "Owner" : "Staff"}</span>
+          <span className="block font-display text-lg font-bold leading-tight">Boundary Box Arena</span>
         </Link>
-        {nav}
-        <div className="mt-auto border-t border-zinc-200 px-3 pt-4 text-xs text-zinc-500">
-          <p className="font-semibold text-ink">{name}</p>
-          <p>{email} · {role.toLowerCase()}</p>
-          <button onClick={logout} className="mt-2 font-semibold text-ink underline">Sign out</button>
-        </div>
-      </aside>
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/90 px-4 backdrop-blur lg:hidden">
-        <Link href={role === "OWNER" ? "/admin" : "/admin/schedule"} className="font-display text-lg font-semibold">
-          Boundary Box
-        </Link>
-        <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs font-bold uppercase text-zinc-600">{role === "OWNER" ? "Owner" : "Staff"}</span>
-      </header>
-
-      {/* "More" sheet with every page */}
-      {open && (
-        <div className="fixed inset-0 z-50 bg-black/40 lg:hidden" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div id="admin-mobile-nav" role="dialog" aria-modal="true" aria-label="All pages" className="absolute inset-x-0 bottom-0 max-h-[80dvh] animate-[sheet_.3s_cubic-bezier(.2,.9,.3,1)_both] overflow-y-auto rounded-t-[28px] bg-white p-4 pb-[max(env(safe-area-inset-bottom),20px)]">
-            <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-zinc-300" />
-            <nav aria-label="All admin pages" className="grid grid-cols-2 gap-2">
-              {items.map((n) => (
-                <Link key={n.href} href={n.href} aria-current={active(n.href) ? "page" : undefined} className={cn("rounded-2xl px-4 py-3.5 text-[15px] font-semibold", active(n.href) ? "bg-ink text-white" : "bg-zinc-100 text-ink")}>
-                  {n.label}
-                </Link>
-              ))}
-            </nav>
-            <div className="mt-4 flex items-center justify-between rounded-2xl border border-zinc-200 px-4 py-3 text-sm">
-              <span className="min-w-0 truncate">{name} · {email}</span>
-              <button onClick={logout} className="shrink-0 font-bold underline">Sign out</button>
-            </div>
+        <nav aria-label="Admin" className="flex flex-col gap-1">
+          {items.map((n) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              aria-current={active(n) ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3 py-3 text-[15px] font-semibold transition-colors",
+                active(n) ? "bg-brand text-white" : "text-muted hover:bg-surface-low hover:text-ink",
+              )}
+            >
+              <n.Icon className="size-5" />
+              {n.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-auto rounded-2xl bg-surface-low p-3 text-sm">
+          <p className="truncate font-semibold">{name}</p>
+          <p className="truncate text-xs text-muted">{email}</p>
+          <div className="mt-2 flex gap-4 text-sm font-semibold">
+            <Link href="/admin/account" className="text-brand hover:underline">My account</Link>
+            <button onClick={logout} className="text-muted hover:text-ink hover:underline">Sign out</button>
           </div>
         </div>
-      )}
+      </aside>
 
-      <main className="min-w-0 p-4 pb-28 sm:p-6 sm:pb-28 lg:p-8">{children}</main>
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/95 px-4 backdrop-blur lg:hidden">
+        <Link href="/admin" className="min-w-0">
+          <span className="block truncate font-display text-[17px] font-bold leading-tight">Boundary Box Arena</span>
+        </Link>
+        <Link href="/admin/account" aria-label="My account" className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-low px-3 text-xs font-bold text-muted">
+          <UserIcon className="size-4" />
+          {role === "OWNER" ? "Owner" : "Staff"}
+        </Link>
+      </header>
 
-      {/* Mobile bottom tabs: the pages used at the ground */}
-      <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" style={{ gridTemplateColumns: `repeat(${role === "OWNER" ? 5 : 4}, 1fr)` }}>
-        {[
-          ...(role === "OWNER" ? [{ href: "/admin", label: "Today", Icon: HomeIcon }] : []),
-          { href: "/admin/schedule", label: "Schedule", Icon: CalendarIcon },
-          { href: "/admin/bookings", label: "Bookings", Icon: ListIcon },
-          { href: "/admin/walk-in", label: "Walk-in", Icon: UserIcon },
-        ].map(({ href, label, Icon }) => (
-          <Link key={href} href={href} aria-current={active(href) ? "page" : undefined} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold transition", active(href) ? "text-ink" : "text-zinc-500")}>
-            <span className={cn("grid h-8 w-12 place-items-center rounded-full transition", active(href) && "bg-surface-high")}>
-              <Icon className="size-5" />
+      <main id="admin-main" className="mx-auto w-full min-w-0 max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">{children}</main>
+
+      <nav
+        aria-label="Quick navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}
+      >
+        {items.map((n) => (
+          <Link
+            key={n.href}
+            href={n.href}
+            aria-current={active(n) ? "page" : undefined}
+            className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[12px] font-bold", active(n) ? "text-brand" : "text-muted")}
+          >
+            <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-colors", active(n) && "bg-surface-high")}>
+              <n.Icon className="size-[22px]" />
             </span>
-            {label}
+            {"short" in n ? n.short : n.label}
           </Link>
         ))}
-        <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="admin-mobile-nav" className="flex h-16 flex-col items-center justify-center gap-1 text-[11px] font-bold text-zinc-500">
-          <span className="grid h-8 w-12 place-items-center rounded-full"><MenuIcon className="size-5" /></span>
-          More
-        </button>
       </nav>
     </div>
   );
 }
 
-export function PageHeader({ title, children }: { title: string; children?: React.ReactNode }) {
+export function PageHeader({ title, children, back, sub }: { title: string; children?: React.ReactNode; back?: { href: string; label: string }; sub?: React.ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <h1 className="font-display text-[28px] font-semibold leading-none sm:text-4xl">{title}</h1>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+    <div className="mb-5">
+      {back && (
+        <Link href={back.href} className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-1 text-sm font-semibold text-brand md:min-h-0 md:py-1">
+          <ArrowLeftIcon className="size-4" />
+          {back.label}
+        </Link>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-[26px] font-bold leading-tight sm:text-3xl">{title}</h1>
+        {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      </div>
+      {sub && <p className="mt-1 text-[15px] text-muted">{sub}</p>}
     </div>
   );
 }
 
 export function Card({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5", className)}>
-      {title && <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-zinc-500">{title}</h2>}
+    <section className={cn("rounded-2xl border border-line bg-surface p-4 sm:p-5", className)}>
+      {title && <h2 className="mb-3 text-[15px] font-bold">{title}</h2>}
       {children}
     </section>
   );
 }
 
-const STATUS_STYLE: Record<string, string> = {
-  PENDING_PAYMENT: "bg-amber-100 text-amber-900",
-  CONFIRMED: "bg-emerald-100 text-emerald-900",
-  COMPLETED: "bg-zinc-200 text-zinc-800",
-  EXPIRED: "bg-zinc-100 text-zinc-500",
-  CANCELLED: "bg-red-100 text-red-900",
-  REFUNDED: "bg-sky-100 text-sky-900",
-  NO_SHOW: "bg-orange-100 text-orange-900",
-  MOCKED: "bg-violet-100 text-violet-900",
-  SENT: "bg-emerald-100 text-emerald-900",
-  QUEUED: "bg-amber-100 text-amber-900",
-  FAILED: "bg-red-100 text-red-900",
+const STATUS: Record<string, [string, string]> = {
+  PENDING_PAYMENT: ["Waiting for payment", "bg-warn-soft text-warn-ink"],
+  CONFIRMED: ["Confirmed", "bg-mint text-mint-ink"],
+  COMPLETED: ["Played", "bg-surface-high text-ink"],
+  EXPIRED: ["Expired", "bg-surface-low text-muted"],
+  CANCELLED: ["Cancelled", "bg-danger-soft text-danger-ink"],
+  REFUNDED: ["Refunded", "bg-surface-mid text-coal-2"],
+  NO_SHOW: ["No-show", "bg-warn-soft text-warn-ink"],
+  MOCKED: ["Demo", "bg-surface-mid text-muted"],
+  SENT: ["Sent", "bg-mint text-mint-ink"],
+  QUEUED: ["Waiting", "bg-warn-soft text-warn-ink"],
+  FAILED: ["Failed", "bg-danger-soft text-danger-ink"],
 };
 
+export function statusLabel(status: string) {
+  return STATUS[status]?.[0] ?? status.replace("_", " ").toLowerCase();
+}
+
 export function StatusBadge({ status }: { status: string }) {
-  return <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold", STATUS_STYLE[status] ?? "bg-zinc-100")}>{status.replace("_", " ")}</span>;
+  return <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold", STATUS[status]?.[1] ?? "bg-surface-low")}>{statusLabel(status)}</span>;
+}
+
+/** Grey placeholder blocks shown while a page loads. */
+export function Skeleton({ className }: { className?: string }) {
+  return <div aria-hidden className={cn("animate-pulse rounded-2xl bg-surface-high/70", className)} />;
 }

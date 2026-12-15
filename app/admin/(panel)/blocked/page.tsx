@@ -17,18 +17,18 @@ export default async function BlockedPage() {
 
   return (
     <>
-      <PageHeader title="Blocked slots" />
+      <PageHeader title="Closed days and times" sub="Close a court for rain, repairs or an event, so nobody can book it." back={{ href: "/admin/settings", label: "Settings" }} />
       <Card title="Block time" className="mb-6">
         <BlockForm courts={courts.map((c) => ({ id: c.id, name: c.name }))} initial={{ startDate: istDateKey(new Date()) }} />
       </Card>
       <Card title="Upcoming blocks">
-        {blocks.length === 0 && <p className="text-sm text-zinc-500">No upcoming blocks.</p>}
-        <ul className="divide-y divide-zinc-100">
+        {blocks.length === 0 && <p className="text-sm text-muted">No upcoming blocks.</p>}
+        <ul className="divide-y divide-line">
           {blocks.map((b) => (
             <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
               <div>
                 <p className="font-semibold">{name(b.courtId)} · {formatDate(b.startAt)}, {formatTimeRange(b.startAt, b.endAt)}</p>
-                <p className="text-zinc-500">{b.reason.replace("_", " ").toLowerCase()}{b.note ? ` — ${b.note}` : ""}{b.recurrenceGroupId ? " · repeating" : ""}</p>
+                <p className="text-muted">{b.reason.replace("_", " ").toLowerCase()}{b.note ? ` — ${b.note}` : ""}{b.recurrenceGroupId ? " · repeating" : ""}</p>
               </div>
               <div className="flex gap-2">
                 <DeleteButton url={`/api/admin/blocks?id=${b.id}`} label="Remove" />

@@ -24,7 +24,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           Please choose a new password before continuing.
         </Alert>
       )}
-      <p className="mb-4 text-sm text-zinc-600">
+      <p className="mb-4 text-sm text-muted">
         {admin.name} · {admin.email} · {admin.role.toLowerCase()} · login codes go to {admin.phone ? maskPhone(admin.phone) : <strong>no phone set</strong>}
       </p>
       <AccountForms email={admin.email} />
