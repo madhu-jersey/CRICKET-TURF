@@ -36,7 +36,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Schedule" />
+      <PageHeader title="Timeline" back={{ href: "/admin", label: "Today" }} />
       <Schedule
         view={view}
         date={date}

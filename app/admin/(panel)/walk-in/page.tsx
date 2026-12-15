@@ -12,7 +12,7 @@ export default async function WalkInPage({ searchParams }: { searchParams: Promi
   const courts = (await listCourts(undefined, { activeOnly: true })).map((c) => ({ id: c.id, name: c.name }));
   return (
     <>
-      <PageHeader title="Walk-in / phone booking" />
+      <PageHeader title="New booking" sub="For someone at the counter or on the phone." />
       <WalkInForm
         courts={courts}
         initial={{

@@ -24,7 +24,7 @@ export function CustomerControls({ id, isBlocked, blockedReason, whatsappOptIn }
     }
   };
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-zinc-200 bg-white p-4">
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4">
       {isBlocked ? (
         <>
           <span className="rounded-full bg-red-100 px-3 py-1 text-sm font-bold text-red-900">Blocked from online booking{blockedReason ? ` · ${blockedReason}` : ""}</span>

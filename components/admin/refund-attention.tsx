@@ -21,17 +21,17 @@ export function RefundAttention({ rows }: { rows: Row[] }) {
   return (
     <section className="mb-4 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 sm:p-5" data-testid="refund-attention">
       <h2 className="font-display text-xl font-semibold">Refunds needing attention</h2>
-      <p className="mt-1 text-sm text-zinc-700">
+      <p className="mt-1 text-sm text-muted">
         These refunds failed again and again, so automatic retries stopped. Refund each one from the Razorpay dashboard, then press
         &ldquo;Mark refunded&rdquo;.
       </p>
       {msg && <Alert tone={msg.tone} className="mt-3">{msg.text}</Alert>}
       <ul className="mt-3 space-y-2">
         {rows.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white p-3">
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-3">
             <div className="min-w-0">
-              <p className="font-mono text-sm font-bold">{r.bookingCode}</p>
-              <p className="text-sm text-zinc-600">
+              <p className="font-sans tracking-wide text-sm font-bold">{r.bookingCode}</p>
+              <p className="text-sm text-muted">
                 {r.name} · <strong>{inr(r.pending)}</strong> · {r.attempts} attempts
                 {r.since ? ` · since ${new Date(r.since).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : ""}
               </p>

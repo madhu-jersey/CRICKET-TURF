@@ -18,10 +18,10 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   ]);
   return (
     <>
-      <PageHeader title="Audit log" />
-      <div className="overflow-x-auto rounded-2xl border border-zinc-200 bg-white">
+      <PageHeader title="Activity log" sub="Every change made by the owner and staff." back={{ href: "/admin/settings/advanced", label: "Advanced" }} />
+      <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full min-w-[720px] text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wider text-zinc-500">
+          <thead className="border-b border-line bg-surface-low text-xs text-muted">
             <tr>
               <th scope="col" className="px-4 py-3">When</th>
               <th scope="col" className="px-4 py-3">Who</th>
@@ -30,18 +30,18 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               <th scope="col" className="px-4 py-3">Change</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100 align-top">
-            {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-zinc-500">Nothing logged yet.</td></tr>}
+          <tbody className="divide-y divide-line align-top">
+            {rows.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-muted">Nothing logged yet.</td></tr>}
             {rows.map((r) => (
               <tr key={r.id}>
                 <td className="whitespace-nowrap px-4 py-3 text-xs">{formatDateTime(r.createdAt)}</td>
                 <td className="px-4 py-3 text-xs">{r.actor}</td>
-                <td className="px-4 py-3 font-mono text-xs">{r.action}</td>
-                <td className="px-4 py-3 text-xs">{r.entity}<span className="block font-mono text-[10px] text-zinc-500">{r.entityId?.slice(0, 12)}</span></td>
+                <td className="px-4 py-3 font-sans tracking-wide text-xs">{r.action}</td>
+                <td className="px-4 py-3 text-xs">{r.entity}<span className="block font-sans tracking-wide text-[10px] text-muted">{r.entityId?.slice(0, 12)}</span></td>
                 <td className="px-4 py-3">
                   <details>
                     <summary className="cursor-pointer text-xs font-semibold">View</summary>
-                    <pre className="mt-1 max-w-xl overflow-x-auto whitespace-pre-wrap text-[11px] text-zinc-700">{JSON.stringify({ before: r.before, after: r.after }, null, 2)}</pre>
+                    <pre className="mt-1 max-w-xl overflow-x-auto whitespace-pre-wrap text-[11px] text-muted">{JSON.stringify({ before: r.before, after: r.after }, null, 2)}</pre>
                   </details>
                 </td>
               </tr>
@@ -50,10 +50,10 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         </table>
       </div>
       <nav className="mt-4 flex justify-between text-sm" aria-label="Pagination">
-        <span className="text-zinc-500">{n} entries</span>
+        <span className="text-muted">{n} entries</span>
         <span className="flex gap-2">
-          {page > 1 && <Link className="inline-flex min-h-11 items-center rounded-lg border border-zinc-300 bg-white px-4 md:min-h-0 md:py-1" href={`?page=${page - 1}`}>← Newer</Link>}
-          {page * PAGE < n && <Link className="inline-flex min-h-11 items-center rounded-lg border border-zinc-300 bg-white px-4 md:min-h-0 md:py-1" href={`?page=${page + 1}`}>Older →</Link>}
+          {page > 1 && <Link className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 md:min-h-0 md:py-1" href={`?page=${page - 1}`}>← Newer</Link>}
+          {page * PAGE < n && <Link className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 md:min-h-0 md:py-1" href={`?page=${page + 1}`}>Older →</Link>}
         </span>
       </nav>
     </>

@@ -31,9 +31,10 @@ export async function overview(now = new Date()) {
       .from(schema.bookings)
       .innerJoin(schema.customers, eq(schema.bookings.customerId, schema.customers.id))
       .innerJoin(schema.courts, eq(schema.bookings.courtId, schema.courts.id))
-      .where(and(eq(schema.bookings.status, "CONFIRMED"), gte(schema.bookings.endAt, now)))
+      // Balances still to collect at the venue, soonest first.
+      .where(and(eq(schema.bookings.status, "CONFIRMED"), gte(schema.bookings.endAt, dayStart), sql`${schema.bookings.balanceAmount} > 0`, sql`${schema.bookings.balancePaidAt} is null`, notExtraPassDay))
       .orderBy(asc(schema.bookings.startAt))
-      .limit(3),
+      .limit(8),
     db.select().from(schema.operatingHours),
     db
       .select({ startAt: schema.bookings.startAt, endAt: schema.bookings.endAt })

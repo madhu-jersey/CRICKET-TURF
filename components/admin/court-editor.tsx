@@ -38,11 +38,11 @@ export function CourtEditor({ court, hours: initial }: { court: { id: string; na
   const order = [1, 2, 3, 4, 5, 6, 0];
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-4 sm:p-5">
+    <section className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-semibold">{court.name}</h2>
-          <p className="text-xs text-zinc-500">{court.sport.toLowerCase()}</p>
+          <p className="text-xs text-muted">{court.sport.toLowerCase()}</p>
         </div>
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold">
           <input
@@ -64,7 +64,7 @@ export function CourtEditor({ court, hours: initial }: { court: { id: string; na
           {order.map((d) => {
             const h = hours.find((x) => x.dayOfWeek === d)!;
             return (
-              <tr key={d} className="border-t border-zinc-100">
+              <tr key={d} className="border-t border-line">
                 <th scope="row" className="py-1.5 pr-2 text-left font-semibold">{DAYS[d]}</th>
                 <td className="py-1.5 pr-2"><label className="flex min-h-11 items-center gap-2 text-xs md:min-h-0"><input type="checkbox" className="h-5 w-5" checked={h.isClosed} onChange={(e) => set(d, { isClosed: e.target.checked })} />Closed</label></td>
                 <td className="py-1.5 pr-1"><Input type="time" step={1800} aria-label={`${DAYS[d]} opens`} disabled={h.isClosed} value={h.openTime} onChange={(e) => set(d, { openTime: e.target.value })} className="h-9 text-sm" /></td>

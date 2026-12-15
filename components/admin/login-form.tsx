@@ -22,7 +22,7 @@ export function LoginForm({ demo }: { demo: boolean }) {
   const [busy, setBusy] = useState(false);
 
   const done = (r: LoginRes) => {
-    window.location.href = r.mustChangePassword ? "/admin/account?force=1" : r.role === "OWNER" ? "/admin" : "/admin/bookings";
+    window.location.href = r.mustChangePassword ? "/admin/account?force=1" : "/admin";
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -59,7 +59,7 @@ export function LoginForm({ demo }: { demo: boolean }) {
 
   if (newCodes) {
     return (
-      <div className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+      <div className="mt-6 rounded-2xl bg-surface p-6 shadow-sm">
         <h2 className="mb-3 text-lg font-bold">Your recovery codes</h2>
         <RecoveryCodesPanel codes={newCodes.codes} onDone={() => done(newCodes.res)} doneLabel="Continue to dashboard" />
       </div>
@@ -67,7 +67,7 @@ export function LoginForm({ demo }: { demo: boolean }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl bg-white p-6 shadow-sm">
+    <form onSubmit={submit} className="mt-6 space-y-4 rounded-2xl bg-surface p-6 shadow-sm">
       {demo && !challenge && (
         <Alert tone="info">
           Demo logins: <strong>owner@demo.com</strong> or <strong>staff@demo.com</strong>, password <strong>Demo@1234</strong>
@@ -90,12 +90,12 @@ export function LoginForm({ demo }: { demo: boolean }) {
         </>
       ) : (
         <div>
-          <p className="text-sm text-zinc-600">
+          <p className="text-sm text-muted">
             We sent a 6-digit code to <strong>{challenge.maskedPhone}</strong>.
           </p>
           {challenge.devCode && !useRecovery && (
             <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm" data-testid="admin-dev-code">
-              Demo code: <strong className="font-mono">{challenge.devCode}</strong>
+              Demo code: <strong className="font-sans tracking-wide">{challenge.devCode}</strong>
             </p>
           )}
           {!useRecovery ? (
@@ -107,7 +107,7 @@ export function LoginForm({ demo }: { demo: boolean }) {
             <>
               <Label htmlFor="recovery" className="mt-3">Recovery code</Label>
               <Input id="recovery" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="ABCDE-FGHJK" maxLength={20} value={recovery} onChange={(e) => setRecovery(e.target.value.toUpperCase())} required autoFocus />
-              <p className="mt-1 text-xs text-zinc-500">Each recovery code works once. The owner is told when one is used.</p>
+              <p className="mt-1 text-xs text-muted">Each recovery code works once. The owner is told when one is used.</p>
             </>
           )}
           <button

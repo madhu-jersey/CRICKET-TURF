@@ -32,7 +32,7 @@ async function loginOnce(browser: Browser, info: TestInfo) {
   await page.getByLabel("Login code").fill(code);
   await page.getByRole("button", { name: "Verify code" }).click();
   // First two-step login on this server shows the recovery codes once.
-  const overview = page.getByRole("heading", { name: "Overview" });
+  const overview = page.getByRole("heading", { name: "Today", exact: true });
   const codes = page.getByTestId("recovery-codes");
   await expect(overview.or(codes)).toBeVisible();
   if (await codes.isVisible()) {
@@ -86,7 +86,7 @@ test.afterAll(async () => {
 
 test("schedule: day view loads, moves between days, and opens a booking", async ({}, info) => {
   await page.goto("/admin/schedule");
-  await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
   await checkLayout(info, "schedule");
   await page.getByRole("button", { name: "Next day" }).click();
   await expect(page).toHaveURL(/date=/);
@@ -168,6 +168,29 @@ test("SEC-67 schedule: quick day changes always show the day in the address", as
   }).toPass({ timeout: 15_000 });
 });
 
+test("today: a new booking shows up with its balance, and collecting it marks it paid", async ({}, info) => {
+  const day = istDate(info.project.name === "mobile" ? 9 : 8);
+  const who = `Today Board ${info.project.name}`;
+  await page.goto(`/admin/walk-in?date=${day}`);
+  await page.locator('button[aria-pressed="false"]:not([disabled])[data-time]').first().click();
+  await page.getByLabel("Customer name").fill(who);
+  await page.getByLabel("Mobile (10 digits)").fill(info.project.name === "mobile" ? "9123456773" : "9123456774");
+  await page.getByLabel("Amount received (₹)").fill("0");
+  await page.getByTestId("walkin-submit").click();
+  await expect(page.getByText(/Booked BBA-/)).toBeVisible();
+
+  await page.goto(`/admin?date=${day}`);
+  await checkLayout(info, "today");
+  const row = page.getByTestId("today-row").filter({ hasText: who });
+  await expect(row).toContainText("to collect");
+  await row.getByRole("button", { name: /^Collect/ }).click();
+  await row.getByRole("button", { name: "Cash" }).click();
+  await expect(row).toContainText("Paid");
+  await expect(page.getByText(/received/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("today-row").filter({ hasText: who })).toContainText("Paid");
+});
+
 test("bookings list: search finds the walk-in and the drawer opens", async ({}, info) => {
   await page.goto("/admin/bookings");
   await checkLayout(info, "bookings list");
@@ -186,33 +209,41 @@ test("bookings list: search finds the walk-in and the drawer opens", async ({}, 
 test("settings: change a value, save, and it sticks after reload", async ({}, info) => {
   await page.goto("/admin/settings");
   await checkLayout(info, "settings");
+  await page.getByRole("link", { name: /Advanced/ }).click();
+  await expect(page.getByRole("heading", { name: "Advanced" })).toBeVisible();
+  await checkLayout(info, "advanced settings");
   const field = page.locator("#s-maxDaysAhead");
   const before = await field.inputValue();
   const next = before === "21" ? "20" : "21";
   await field.fill(next);
   await page.getByTestId("save-settings").click();
-  await expect(page.getByText("Settings saved.")).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.locator("#s-maxDaysAhead")).toHaveValue(next);
   // Put it back so other tests see the seeded value.
   await page.locator("#s-maxDaysAhead").fill(before);
   await page.getByTestId("save-settings").click();
-  await expect(page.getByText("Settings saved.")).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 });
 
 // Owner pages used less often at the ground, but still on a phone. One test with soft checks so a
 // run reports every page's problems at once. [SEC-63]
-test("owner pages (overview, pricing, courts, gallery, team, audit, outbox, customers, blocked) load and pass the phone layout check", async ({}, info) => {
+test("owner pages (today, money, settings and every settings page) load and pass the phone layout check", async ({}, info) => {
   for (const [path, heading] of [
-    ["/admin", "Overview"],
-    ["/admin/pricing", "Pricing"],
-    ["/admin/courts", "Courts & hours"],
-    ["/admin/gallery", "Gallery"],
-    ["/admin/team", "Team"],
-    ["/admin/audit", "Audit log"],
-    ["/admin/messages", "Message outbox"],
+    ["/admin", "Today"],
+    ["/admin/money", "Money"],
+    ["/admin/settings", "Settings"],
+    ["/admin/pricing", "Prices"],
+    ["/admin/settings/pass", "Monthly pass"],
+    ["/admin/courts", "Opening hours"],
+    ["/admin/blocked", "Closed days and times"],
+    ["/admin/settings/business", "Business details"],
+    ["/admin/gallery", "Photos"],
+    ["/admin/team", "Staff logins"],
     ["/admin/customers", "Customers"],
-    ["/admin/blocked", "Blocked slots"],
+    ["/admin/settings/advanced", "Advanced"],
+    ["/admin/audit", "Activity log"],
+    ["/admin/messages", "Message history"],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: heading, exact: true }).first()).toBeVisible();

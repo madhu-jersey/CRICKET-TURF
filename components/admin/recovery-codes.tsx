@@ -17,9 +17,9 @@ export function RecoveryCodesPanel({ codes, onDone, doneLabel = "I've saved them
         Save these 10 recovery codes now. If you lose your phone, each one lets you sign in once instead of the phone code.
         <strong> They won&apos;t be shown again.</strong>
       </Alert>
-      <ol className="grid grid-cols-2 gap-2 rounded-xl bg-zinc-50 p-3 font-mono text-sm sm:text-base">
+      <ol className="grid grid-cols-2 gap-2 rounded-xl bg-surface-low p-3 font-sans tracking-wide text-sm sm:text-base">
         {codes.map((c) => (
-          <li key={c} className="rounded-lg bg-white px-2 py-2 text-center tracking-wider shadow-sm" data-testid="recovery-code">
+          <li key={c} className="rounded-lg bg-surface px-2 py-2 text-center tracking-wider shadow-sm" data-testid="recovery-code">
             {c}
           </li>
         ))}
@@ -77,8 +77,8 @@ export function RecoveryCodesSection({ left, generatedAt }: { left: number; gene
   const [hasSet, setHasSet] = useState(!!generatedAt);
 
   return (
-    <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-5" data-testid="recovery-section">
-      <h2 className="text-sm font-bold uppercase tracking-wider text-zinc-500">Recovery codes</h2>
+    <section className="space-y-3 rounded-2xl border border-line bg-surface p-5" data-testid="recovery-section">
+      <h2 className="text-sm font-bold text-muted">Recovery codes</h2>
       {codes ? (
         <RecoveryCodesPanel codes={codes} onDone={() => setCodes(null)} doneLabel="Done" />
       ) : (
@@ -101,7 +101,7 @@ export function RecoveryCodesSection({ left, generatedAt }: { left: number; gene
             }
           }}
         >
-          <p className="text-sm text-zinc-600" data-testid="recovery-left">
+          <p className="text-sm text-muted" data-testid="recovery-left">
             {hasSet
               ? `${count} of 10 unused. Use one to sign in if you lose your phone.`
               : "You don't have recovery codes yet. They're made at your first sign-in with a phone code, or make them here."}

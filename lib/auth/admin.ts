@@ -4,6 +4,7 @@
  * login: after a correct password a 6-digit code goes to the admin's phone and the session is only
  * created once that code is verified, unless this device is trusted for that admin. [SEC-39]
  */
+import { cache } from "react";
 import "server-only";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
@@ -107,7 +108,8 @@ export async function verifyAdminLogin(challengeId: string, proof: { code: strin
   return { role: admin.role, mustChangePassword: admin.mustChangePassword, recoveryCodes };
 }
 
-export async function getAdminSession(): Promise<AdminContext | null> {
+/** One lookup per request: the layout and the page share it. */
+export const getAdminSession = cache(async function getAdminSession(): Promise<AdminContext | null> {
   const jar = await cookies();
   const token = jar.get(ADMIN_COOKIE)?.value;
   if (!token) return null;
@@ -130,7 +132,7 @@ export async function getAdminSession(): Promise<AdminContext | null> {
   if (!row || !row.isActive) return null;
   const { csrfToken, isActive: _active, ...admin } = row;
   return { admin, csrfToken, sessionId };
-}
+});
 
 export async function logoutAdmin() {
   const jar = await cookies();
@@ -150,7 +152,7 @@ export async function requireAdminPage(minRole: AdminRole = "STAFF", opts: { all
   const s = await getAdminSession();
   if (!s) redirect("/admin/login");
   if (s.admin.mustChangePassword && !opts.allowMustChange) redirect("/admin/account?force=1");
-  if (rank[s.admin.role] < rank[minRole]) redirect("/admin/bookings?denied=1");
+  if (rank[s.admin.role] < rank[minRole]) redirect("/admin?denied=1");
   return s;
 }
 
