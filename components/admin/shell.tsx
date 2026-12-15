@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { adminApi } from "@/lib/admin/client";
 import { cn } from "@/lib/utils";
 import { ArrowLeftIcon, UserIcon } from "@/components/ui/icons";
+import { InstallApp } from "@/components/admin/install-app";
 
 type IconProps = React.SVGProps<SVGSVGElement>;
 const svg = (p: IconProps, d: React.ReactNode) => (
@@ -65,6 +66,7 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
             </Link>
           ))}
         </nav>
+        <InstallApp className="mb-3 mt-auto" />
         <div className="mt-auto rounded-2xl bg-surface-low p-3 text-sm">
           <p className="truncate font-semibold">{name}</p>
           <p className="truncate text-xs text-muted">{email}</p>
@@ -79,10 +81,13 @@ export function AdminShell({ children, name, email, role }: { children: React.Re
         <Link href="/admin" className="min-w-0">
           <span className="block truncate font-display text-[17px] font-bold leading-tight">Boundary Box Arena</span>
         </Link>
+        <div className="flex shrink-0 items-center gap-2">
+        <InstallApp />
         <Link href="/admin/account" aria-label="My account" className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-low px-3 text-xs font-bold text-muted">
           <UserIcon className="size-4" />
           {role === "OWNER" ? "Owner" : "Staff"}
         </Link>
+        </div>
       </header>
 
       <main id="admin-main" className="mx-auto w-full min-w-0 max-w-5xl px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pb-12 lg:pt-8">{children}</main>

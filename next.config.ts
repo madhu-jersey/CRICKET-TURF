@@ -39,6 +39,8 @@ const nextConfig: NextConfig = {
       { source: "/api", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" }] },
       { source: "/api/((?!files/).*)", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" }] },
       { source: "/admin/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }, { key: "Cache-Control", value: "no-store" }] },
+      // The installed staff app's service worker lives in /admin/ but also covers the /admin page itself.
+      { source: "/admin/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/admin" }] },
     ];
   },
 };

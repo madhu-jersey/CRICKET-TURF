@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAdminSession } from "@/lib/auth/admin";
 import { LoginForm } from "@/components/admin/login-form";
+import { InstallApp } from "@/components/admin/install-app";
 import { env } from "@/lib/env";
 import { isLocalHost } from "@/lib/local-host";
 
@@ -18,6 +19,7 @@ export default async function LoginPage() {
         <p className="text-[15px] text-muted">Boundary Box Arena</p>
         <h1 className="mt-1 font-display text-4xl font-semibold">Owner login</h1>
         <LoginForm demo={showDemoLogins} />
+        <InstallApp variant="card" className="mt-4" />
       </div>
     </main>
   );
