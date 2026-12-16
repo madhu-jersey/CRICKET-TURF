@@ -9,6 +9,7 @@ import { getDb, schema } from "@/db/client";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { randomToken } from "@/lib/security";
+import { cloudflareContext, onCloudflare, type ImagesBinding } from "@/lib/platform";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 const TYPES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" };
@@ -28,6 +29,7 @@ function sniff(buf: Uint8Array): string | null {
  * sent never reach storage — only a freshly encoded image does. [SEC-20]
  */
 export async function sanitizeImage(input: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  if (onCloudflare()) return sanitizeWithImagesBinding(input);
   const { default: sharp } = await import("sharp");
   try {
     const meta = await sharp(input, { limitInputPixels: 40_000_000 }).metadata();
@@ -39,6 +41,25 @@ export async function sanitizeImage(input: Uint8Array): Promise<Uint8Array<Array
       .webp({ quality: 82 })
       .toBuffer();
     return new Uint8Array(out);
+  } catch (e) {
+    if (e instanceof AppError) throw e;
+    throw new AppError("VALIDATION", "This image couldn't be read or is too large. Try a smaller JPG or PNG.");
+  }
+}
+
+/** Same rules on Cloudflare Workers (no sharp there), using the Cloudflare Images binding. */
+async function sanitizeWithImagesBinding(input: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+  const images = (await cloudflareContext()).env.IMAGES as ImagesBinding | undefined;
+  if (!images) throw new AppError("PROVIDER_ERROR", "Image uploads need the IMAGES binding on the Worker.");
+  const stream = () => new Blob([input as Uint8Array<ArrayBuffer>]).stream();
+  try {
+    const meta = await images.info(stream());
+    if (!meta.width || !meta.height) throw new Error("no dimensions");
+    if (meta.width * meta.height > 40_000_000) throw new Error("too many pixels");
+    if (meta.width < 200 || meta.height < 200) throw new AppError("VALIDATION", "Image is too small (minimum 200 × 200 px).");
+    // Re-encoding drops EXIF/GPS (Images keeps at most a copyright line) and applies orientation.
+    const out = await images.input(stream()).transform({ width: 2400, height: 2400, fit: "scale-down", metadata: "none" }).output({ format: "image/webp", quality: 82 });
+    return new Uint8Array(await out.response().arrayBuffer());
   } catch (e) {
     if (e instanceof AppError) throw e;
     throw new AppError("VALIDATION", "This image couldn't be read or is too large. Try a smaller JPG or PNG.");

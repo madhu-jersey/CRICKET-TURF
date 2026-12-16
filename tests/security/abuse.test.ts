@@ -201,6 +201,19 @@ describe("SEC-06 client IP can't be spoofed with X-Forwarded-For", () => {
     expect(ipFromHeaders(new Headers({ "x-forwarded-for": "6.6.6.6", "x-real-ip": "198.51.100.7" }))).toBe("198.51.100.7");
     expect(ipFromHeaders(new Headers({ "x-vercel-forwarded-for": "192.0.2.1", "x-forwarded-for": "6.6.6.6" }))).toBe("192.0.2.1");
   });
+
+  it("trusts cf-connecting-ip only when running on Cloudflare Workers", () => {
+    const h = new Headers({ "cf-connecting-ip": "6.6.6.6", "x-real-ip": "198.51.100.7" });
+    expect(ipFromHeaders(h)).toBe("198.51.100.7"); // on Node a client could forge it
+    const nav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    Object.defineProperty(globalThis, "navigator", { value: { userAgent: "Cloudflare-Workers" }, configurable: true });
+    try {
+      expect(ipFromHeaders(h)).toBe("6.6.6.6");
+    } finally {
+      if (nav) Object.defineProperty(globalThis, "navigator", nav);
+      else delete (globalThis as { navigator?: unknown }).navigator;
+    }
+  });
 });
 
 describe("SEC-01/02 mock providers and secrets are off on a live site", () => {

@@ -2,6 +2,7 @@
 import { and, count, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { AppError } from "@/lib/errors";
+import { onCloudflare } from "@/lib/platform";
 
 /**
  * Check-and-record in one transaction under a per-key advisory lock, so parallel requests for the
@@ -53,13 +54,18 @@ export async function enforceRateLimit(key: string, limit: number, windowMs: num
  * Client IP for rate limiting. Never trust the left-most X-Forwarded-For entry: the client can
  * write anything there. Use the platform header (Vercel sets x-real-ip / x-vercel-forwarded-for
  * and overwrites client values), otherwise the right-most XFF entry, which is the one appended by
- * our own reverse proxy. [SEC-06]
+ * our own reverse proxy. On Cloudflare Workers cf-connecting-ip is set by Cloudflare's edge and
+ * can't be forged; it is only trusted there (elsewhere a client could send it). [SEC-06]
  */
 export function clientIp(req: Request): string {
   return ipFromHeaders(req.headers);
 }
 
 export function ipFromHeaders(h: Headers): string {
+  if (onCloudflare()) {
+    const cf = h.get("cf-connecting-ip");
+    if (cf) return cf.trim().slice(0, 64);
+  }
   const platform = h.get("x-vercel-forwarded-for") ?? h.get("x-real-ip");
   if (platform) return platform.split(",")[0].trim().slice(0, 64);
   const fwd = h.get("x-forwarded-for");

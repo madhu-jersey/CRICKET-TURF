@@ -22,10 +22,16 @@
     "admin:create": "tsx scripts/admin.ts create",
     "admin:remove-demo": "tsx scripts/admin.ts remove-demo",
     "admin:recover": "tsx scripts/admin.ts recover",
-    "release:check": "npm run typecheck && npm test && npm run test:realdb && npm run test:concurrency && npx playwright test"
+    "release:check": "npm run typecheck && npm test && npm run test:realdb && npm run test:concurrency && npx playwright test",
+    "cf:build": "opennextjs-cloudflare build",
+    "cf:preview": "opennextjs-cloudflare build && wrangler dev",
+    "cf:deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "cf:build:windows": "node --require ./cloudflare/windows-symlink-fallback.cjs node_modules/@opennextjs/cloudflare/dist/cli/index.js build",
+    "venue:setup": "tsx scripts/venue-setup.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
+    "@opennextjs/cloudflare": "^1.21.1",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.0",
@@ -48,9 +54,11 @@
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.174.0"
   },
   "allowScripts": {
-    "esbuild@0.28.2": true
+    "esbuild@0.28.2": true,
+    "workerd@1.20261210.1": true
   }
 }

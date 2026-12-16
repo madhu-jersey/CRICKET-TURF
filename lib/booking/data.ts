@@ -108,9 +108,8 @@ export async function loadAvailability(
   now: Date,
   opts: { admin?: boolean } = {},
 ): Promise<Availability> {
-  const court = await getCourt(q, courtId);
+  const [court, settings] = await Promise.all([getCourt(q, courtId), getSettings(q)]);
   if (!court || !court.isActive) throw new AppError("NOT_FOUND", "This court is not available for booking.");
-  const settings = await getSettings(q);
   const dayStart = istToUtc(dateKey, 0);
   const dayEnd = istToUtc(addDays(dateKey, 1), 0);
   const empty = { court, dateKey, dayType: "WEEKDAY" as DayType, slots: [] as Slot[] };
@@ -158,13 +157,16 @@ export async function nextFreeSlots(sport: SportName, n: number, now = new Date(
   const db = await getDb();
   const courts = (await listCourts(db, { activeOnly: true })).filter((c) => c.sport === sport);
   const today = istDateKey(now);
-  for (let d = 0; d < 2; d++) {
-    const dateKey = addDays(today, d);
+  const days = [today, addDays(today, 1)];
+  // Every court and day at once: each lookup is a database round trip, so doing them one after
+  // another made the home page wait for all of them in a row.
+  const grids = await Promise.all(days.map((dateKey) => Promise.all(courts.map((court) => loadAvailability(db, court.id, dateKey, now)))));
+  for (let d = 0; d < days.length; d++) {
+    const dateKey = days[d];
     const all: { court: CourtWithSport; slot: Slot }[] = [];
-    for (const court of courts) {
-      const a = await loadAvailability(db, court.id, dateKey, now);
-      for (const slot of a.slots) if (slot.state === "AVAILABLE") all.push({ court, slot });
-    }
+    courts.forEach((court, i) => {
+      for (const slot of grids[d][i].slots) if (slot.state === "AVAILABLE") all.push({ court, slot });
+    });
     if (all.length) {
       all.sort((x, y) => x.slot.startAt.localeCompare(y.slot.startAt) || x.court.sortOrder - y.court.sortOrder);
       // One entry per start time (any court), so the strip shows distinct times.
