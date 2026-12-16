@@ -254,7 +254,7 @@ test("the demo login hint shows on localhost only, not on a hosted demo", async 
   const hosted = await request.get(`${BASE}/admin/login`, { headers: { host: "demo.example.com" } });
   expect(hosted.status()).toBe(200);
   const html = await hosted.text();
-  expect(html).toContain("Owner login");
+  expect(html).toContain("Staff &amp; owner login");
   expect(html).not.toContain("Demo logins");
 });
 

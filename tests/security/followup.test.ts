@@ -19,7 +19,7 @@ import { configProblems, configWarnings } from "@/lib/startup-checks";
 import { enforceIpLimit, maskIp, NETWORK_LIMIT_MESSAGE } from "@/lib/ip-limits";
 import { PgCounterStore, windowLimit } from "@/lib/counter";
 import { availabilityComputeCount, clearAvailabilityCache, getCachedAvailability } from "@/lib/booking/availability-cache";
-import { changePassword, createStaff, issueAdminCode, manageStaff, requestPasswordReset, resetPasswordWithCode, verifyAdminCode } from "@/lib/auth/admin-core";
+import { changePassword, checkLoginLimits, LOGIN_LIMITS, createStaff, issueAdminCode, manageStaff, requestPasswordReset, resetPasswordWithCode, verifyAdminCode } from "@/lib/auth/admin-core";
 import { passwordProblem } from "@/lib/auth/passwords";
 import { policyLines, policySummary, refundFor, cancelledRefundText } from "@/lib/policy";
 import { renderTemplate } from "@/lib/messaging/templates";
@@ -255,6 +255,27 @@ describe("SEC-39 two-factor codes", () => {
     await issueAdminCode(owner, "LOGIN");
     const usage = await otpCapUsage();
     expect(usage.new.used + usage.returning.used).toBe(0);
+  });
+});
+
+describe("SEC-29 login limits", () => {
+  const tries = async (email: string, ip: string, n: number, trusted = false) => {
+    const out: string[] = [];
+    for (let i = 0; i < n; i++) out.push(await err(checkLoginLimits(email, ip, trusted)));
+    return out;
+  };
+
+  it("failing from another network can't lock the owner out of their own network", async () => {
+    const attacker = await tries("owner@demo.com", "203.0.113.9", LOGIN_LIMITS.perEmailIp + 1);
+    expect(attacker.at(-1)).toBe("RATE_LIMITED");
+    expect(await err(checkLoginLimits("owner@demo.com", "198.51.100.7"))).toBe("OK");
+  });
+
+  it("spread-out guessing hits the per-email cap, but a trusted device still gets in", async () => {
+    // 30 tries from 6 networks, 5 each (each under its own per-network limit).
+    for (let k = 0; k < LOGIN_LIMITS.perEmail / LOGIN_LIMITS.perEmailIp; k++) await tries("staff@demo.com", `192.0.2.${k + 1}`, LOGIN_LIMITS.perEmailIp);
+    expect(await err(checkLoginLimits("staff@demo.com", "192.0.2.200"))).toBe("RATE_LIMITED");
+    expect(await err(checkLoginLimits("staff@demo.com", "192.0.2.201", true))).toBe("OK");
   });
 });
 

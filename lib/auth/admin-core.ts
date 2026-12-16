@@ -16,6 +16,7 @@ import { deliverOtpCode } from "@/lib/providers/otp";
 import { alertOwner } from "@/lib/alerts";
 import { maskPhone } from "@/lib/auth/phone";
 import { passwordProblem } from "@/lib/auth/passwords";
+import { hitRateLimit } from "@/lib/ratelimit";
 import type { AdminUser } from "@/db/schema";
 
 export const CODE_TTL = { LOGIN: 5 * 60_000, RESET: 10 * 60_000 } as const;
@@ -271,4 +272,22 @@ export async function verifyRecoveryLogin(challengeId: string, input: string, no
     now,
   );
   return { admin, left };
+}
+
+/**
+ * Password-step limits. [SEC-29]
+ * - 20 tries per network per 15 min (one attacker, many emails).
+ * - 5 tries per email *from one network* per 15 min: someone else failing on purpose can no
+ *   longer lock the owner out from the owner's own phone.
+ * - 30 tries per email per hour from all networks together, against spread-out guessing. A device
+ *   that admin has already trusted (valid 2FA trust cookie) skips this one, so a flood elsewhere
+ *   still can't lock the owner out of their own phone. The second step (phone code) still applies.
+ */
+export const LOGIN_LIMITS = { perIp: 20, perEmailIp: 5, perEmail: 30 } as const;
+
+export async function checkLoginLimits(email: string, ip: string, trustedDevice = false) {
+  const okIp = await hitRateLimit(`admin-login-ip:${ip}`, LOGIN_LIMITS.perIp, 15 * 60_000);
+  const okPair = await hitRateLimit(`admin-login:${email}|${ip}`, LOGIN_LIMITS.perEmailIp, 15 * 60_000);
+  const okEmail = trustedDevice || (await hitRateLimit(`admin-login-all:${email}`, LOGIN_LIMITS.perEmail, 60 * 60_000));
+  if (!okIp || !okPair || !okEmail) throw new AppError("RATE_LIMITED", "Too many login attempts. Try again in 15 minutes.");
 }

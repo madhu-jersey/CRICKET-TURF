@@ -5,7 +5,8 @@
  * string), runtime and environment. Never sent: request bodies, headers, cookies or user data.
  * Fire-and-forget with a 3 s timeout; reporting failures are ignored. [SEC-55]
  */
-import { randomUUID } from "node:crypto";
+// Web Crypto: available in the Node.js and Edge runtimes (instrumentation loads this in both).
+const randomUUID = () => globalThis.crypto.randomUUID();
 
 const PHONE = /(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/g;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;

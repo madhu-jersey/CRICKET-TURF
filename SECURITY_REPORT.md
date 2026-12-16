@@ -15,7 +15,7 @@
 | Critical | 1 | 1 | – | – |
 | High | 9 | 9 | – | – |
 | Medium | 24 | 24 | – | – |
-| Low | 25 | 24 | 1 | – |
+| Low | 25 | 25 | – | – |
 | Info | – | – | 3 | 1 (Supabase RLS, if used) |
 
 Counts include the follow-up rounds (SEC-33 → SEC-69). Turnstile is no longer "needs owner action": a live server now refuses to start without it.
@@ -397,8 +397,10 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 ### SEC-28 — Dev dependency advisory (picomatch ReDoS via vitest) · **Low** · Fixed (resolved upstream)
 - Earlier: 5 high advisories in `picomatch` inside the test runner. Re-checked 18 Nov 2026: `npm audit` and `npm audit --omit=dev` both report **0 vulnerabilities**. CI now fails on any high advisory in production dependencies.
 
-### SEC-29 — Attacker can temporarily lock an admin out by failing logins · **Low** · Accepted risk
-- The per-account login limit (5 per 15 min) that stops password guessing can also be triggered by someone else. Accepted: it clears after 15 minutes, and the owner can still use another admin account.
+### SEC-29 — Attacker can temporarily lock an admin out by failing logins · **Low** · Fixed (16 Dec 2026)
+- **Was:** the per-account limit (5 per 15 min) that stops password guessing could be triggered by anyone who knew the email, locking the owner out everywhere.
+- **Fix:** `checkLoginLimits()` (`lib/auth/admin-core.ts`) counts the 5 per 15 min per **email + network**, adds a 30 per hour per-email cap across all networks against spread-out guessing, and lets a device the admin already trusts (valid 2FA trust cookie) skip that cap. The phone-code step is unchanged, so a correct password alone still never signs anyone in.
+- **Tests:** `followup.test.ts › SEC-29` (failing from another network leaves the owner's network working; 30 spread-out tries hit the cap; a trusted device still gets in).
 
 ### Accepted / informational
 - **SEC-30 (Info):** CSP keeps `style-src 'unsafe-inline'` (React style attributes). Scripts are nonce-locked, so this can't run code.
@@ -464,7 +466,7 @@ Found while writing `docs/ARCHITECTURE.md` from the code (SEC-44 → SEC-47); SE
 
 ## 6. What could not be tested, and why
 
-- **gitleaks, semgrep, OWASP ZAP:** now wired into CI (`.github/workflows/security.yml`, see §7) but **not run locally and not yet run in CI** — this branch hasn't been pushed, and installing them here would mean downloading tools the rules of engagement didn't cover. Local substitutes run instead: a regex secret scan of tracked + untracked files **and full git history** (0 hits), `npm audit` (0), and the HTTP security tests. **First CI run results must be recorded here before launch.**
+- **gitleaks, semgrep, OWASP ZAP:** run in CI (`.github/workflows/security.yml`, see §7) on every push and pull request. Recorded result: all 14 checks (gitleaks full history, semgrep, npm audit, ZAP baseline, Vitest, real Postgres 17, Playwright; each on push and on pull request) passed on every pull request from #19 to #22 (Dec 2026). Warning-level findings were reviewed on 12 Dec 2026 ("CI findings reviewed").
 - **k6 load test:** not run. The race behaviour it would check is covered by `npm run test:concurrency` on real Postgres.
 - **Real Razorpay, WhatsApp Cloud API, MSG91, Turnstile and Supabase:** not used (no accounts; rules of engagement). Their adapters follow each provider's documented signature and auth scheme; the Razorpay HMAC formats are unit-tested against the documented algorithm.
 - **Vercel's header behaviour** (`x-real-ip` / `x-vercel-forwarded-for` overwritten by the platform) is documented by Vercel but could not be observed locally.

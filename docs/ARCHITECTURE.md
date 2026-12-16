@@ -152,9 +152,12 @@ app/
   admin/
     login/page.tsx, forgot/page.tsx              Login (2 steps) and password reset
     (panel)/                 Every page behind requireAdminPage()
-      page.tsx               Overview (owner): today, revenue, occupancy, 7-day chart, heatmap, OTP usage
-      schedule/, bookings/, walk-in/             Staff + owner
-      blocked/, pricing/, courts/, customers/, gallery/, messages/, settings/, audit/, team/   Owner only
+      page.tsx               Today (staff + owner): the day's bookings with Collect / Played / No-show; refunds needing attention (owner)
+      loading.tsx            Skeleton shown the moment a menu item is tapped
+      walk-in/ ("New booking"), bookings/ ("Find"), schedule/ ("Timeline")   Staff + owner
+      money/                 Owner: takings, 7-day chart, balances still to collect, busiest hours, spreadsheet download
+      settings/              Owner: one list of links; settings/pass, settings/business, settings/advanced edit parts of the same Settings row
+      pricing/, courts/, blocked/, customers/, gallery/, team/, messages/, audit/   Owner only, reached from Settings
       account/               Password, phone, recovery codes (any admin)
   api/                       JSON route handlers (section 9)
 components/
@@ -742,7 +745,7 @@ sequenceDiagram
 8. The first phone-code login of an admin with no recovery codes returns 10 new codes once (`ensureRecoveryCodes()`); the UI makes the admin confirm they saved them.
 9. Accounts with `mustChangePassword` can only reach `/admin/account` and `PUT /api/admin/password` until they change it.
 
-Lockout: 5 failed passwords lock that email for 15 minutes (SEC-29, accepted risk). 5 wrong codes lock the challenge; the admin starts again from the password step.
+Login limits (SEC-29, `checkLoginLimits()` in `admin-core.ts`): 20 tries per network per 15 minutes; 5 per email **from one network** per 15 minutes, so failing on purpose from elsewhere can't lock the owner out of their own network; 30 per email per hour from all networks together, skipped on a device the admin already trusts. 5 wrong codes lock the challenge; the admin starts again from the password step.
 
 ### 6.8 Admin password change, forgot password, recovery codes
 
@@ -926,7 +929,8 @@ All signed tokens use `lib/security.ts › signToken()`: `base64url(JSON payload
 | Cancel a booking **without** refund | — | ✓ | ✓ |
 | Cancel with full/partial refund, refund a cancelled booking | — | — | ✓ |
 | CSV export (names + phones) | — | — | ✓ |
-| Overview dashboard | — | — (redirected to Bookings) | ✓ |
+| Today (bookings of the day, collect, played, no-show) | — | ✓ | ✓ |
+| Money (takings, balances, busiest hours) | — | — (redirected to Today) | ✓ |
 | Blocked slots, pricing, holidays, courts & hours | — | — | ✓ |
 | Customers (block/unblock, opt-in, sign out devices) | — | — | ✓ |
 | Gallery manager | — | — | ✓ |
@@ -1330,8 +1334,8 @@ All jobs except `zap` run in parallel. Every job has `timeout-minutes`; every ac
 
 - **Backups:** none in the code; rely on Supabase backups/PITR.
 - **Owner WhatsApp alerts:** OTP caps at 80 %/100 %, booking floods from one network, every new booking (`admin_new_booking`), password changes/resets, recovery-code use, failed refunds (once per booking per day until paid).
-- **Audit log** (`/admin/audit`): every admin write, payment outcome, refund, refund failure, amount mismatch, IP-limit hit (masked), auto-block, logins.
-- **Message outbox** (`/admin/messages`): delivery status, errors, retry.
+- **Activity log** (`/admin/audit`, Settings → Advanced): every admin write, payment outcome, refund, refund failure, amount mismatch, IP-limit hit (masked), auto-block, logins.
+- **Message history** (`/admin/messages`, Settings → Advanced): delivery status, errors, retry.
 - **Server logs:** `console.warn/error` with masked phones.
 - **Error tracking (optional):** `SENTRY_DSN` → unexpected route-handler errors (`lib/errors.ts`) and page errors (`instrumentation.ts › onRequestError()`) go to Sentry, scrubbed of phones and e-mails, without bodies/headers/cookies (`lib/error-report.ts`).
 - **Health:** `GET /api/health` for UptimeRobot or similar (README).
@@ -1342,11 +1346,11 @@ All jobs except `zap` run in parallel. Every job has `timeout-minutes`; every ac
 
 | Incident | Check | Fix |
 |---|---|---|
-| Payment taken, booking not confirmed | Razorpay dashboard: payment captured? Webhook deliveries to `/api/webhooks/razorpay` (status codes). `Payment` row for the order: still `CREATED`? Audit `payment.*` for the booking. | Re-send the webhook from Razorpay. If the booking is `EXPIRED` and the slot is free, the next captured event confirms it late; if the slot was taken it is refunded. If a refund failed, the booking drawer shows "Refund pending": the cron retries it every 15 minutes (after a timeout it first checks Razorpay for the refund by key, so it never pays twice); after 20 attempts or 24 hours it appears on the Overview under "Refunds needing attention" — refund it in the Razorpay dashboard, then press "Mark refunded"; the owner can also use "Refund" (that settles the pending amount, so the cron won't pay it again). |
+| Payment taken, booking not confirmed | Razorpay dashboard: payment captured? Webhook deliveries to `/api/webhooks/razorpay` (status codes). `Payment` row for the order: still `CREATED`? Audit `payment.*` for the booking. | Re-send the webhook from Razorpay. If the booking is `EXPIRED` and the slot is free, the next captured event confirms it late; if the slot was taken it is refunded. If a refund failed, the booking drawer shows "Refund pending": the cron retries it every 15 minutes (after a timeout it first checks Razorpay for the refund by key, so it never pays twice); after 20 attempts or 24 hours it appears at the top of the owner's Today and Money screens under "Refunds needing attention" — refund it in the Razorpay dashboard, then press "Mark refunded"; the owner can also use "Refund" (that settles the pending amount, so the cron won't pay it again). |
 | Webhook failing | 400 = signature (wrong `RAZORPAY_WEBHOOK_SECRET` or body altered by a proxy); 404 = unknown order (wrong environment/keys); 500 = check logs. | Fix the secret; the checkout callback still confirms bookings meanwhile. |
 | WhatsApp down | `/admin/messages` shows `FAILED` rows and errors. | Messages never block bookings. Fix credentials/templates, then use Retry. The 15-minute cron re-dispatches stuck `QUEUED` rows. OTPs over WhatsApp won't arrive: switch `OTP_PROVIDER=sms` if MSG91 is configured. |
-| OTP cap reached | Owner alerts at 80 %/100 %; Overview shows usage per pool. | If it's real demand: Settings → "Raise today's limits". If it's an attack: leave it; returning customers use their own pool; check the audit log for IP-limit hits. |
-| Owner locked out | Wrong password 5 times → wait 15 min. Lost phone → use a recovery code on the login screen. Forgot password → `/admin/forgot` (needs the phone). | If both phone and recovery codes are lost: someone with the database URL runs `npm run admin:recover -- --email … --phone +91…` — it prints a temporary password (must be changed at login), signs out every session and trusted device, deletes the old recovery codes and audits it. |
+| OTP cap reached | Owner alerts at 80 %/100 %; Settings → Advanced shows today's usage per pool. | If it's real demand: Settings → Advanced → "Raise today's limits". If it's an attack: leave it; returning customers use their own pool; check the audit log for IP-limit hits. |
+| Owner locked out | Wrong password 5 times from the same network → wait 15 min, or sign in from another network or a trusted device. Lost phone → use a recovery code on the login screen. Forgot password → `/admin/forgot` (needs the phone). | If both phone and recovery codes are lost: someone with the database URL runs `npm run admin:recover -- --email … --phone +91…` — it prints a temporary password (must be changed at login), signs out every session and trusted device, deletes the old recovery codes and audits it. |
 | DB connection limit reached | Errors like "too many connections"; Supabase connection graph. | Use the Supabase pooler URL, lower `DATABASE_POOL_SIZE` (default 5 per instance). |
 | A double booking is reported | Query both bookings: same court, overlapping times, both `CONFIRMED`? The constraint makes this impossible for two active bookings. More likely: a `COMPLETED`/`NO_SHOW` booking (not in the constraint), a block created before SEC-47 that overlaps a booking, or two different courts. | Cancel one with a refund; check the audit log for who created each. |
 
@@ -1368,12 +1372,11 @@ The first draft of this document found four defects; fixing them exposed a fifth
 
 ### Remaining risks
 
-1. **Unblocking a customer doesn't reset their no-show count**, so their next no-show re-blocks them immediately.
-2. **The sliding-window limiter writes one row per request** to `RateLimitHit`, always in Postgres, even when Upstash is configured (cleaned by the cron, up to 10 000 rows per run).
-3. **The availability cache is per instance** and still reads `CacheVersion` from the DB on every poll; it saves the grid computation, not the round trip.
-4. **Only PGlite runs in the default `npm test`**, and SEC-48 shows PGlite can accept SQL that real Postgres rejects. CI runs `test:realdb`, but local runs should too before a release.
-5. **An OTP WhatsApp send that answers after the 5 s deadline** is logged `FAILED` even if WhatsApp later delivers it; the customer may receive the same code by both WhatsApp and SMS (harmless).
-6. **Refund reconciliation trusts Razorpay's refund list** right after a timeout (after a 1-minute grace period). A refund that appears in the list later than that would be retried; Razorpay's guidance is that refunds are listed immediately.
+1. **The sliding-window limiter writes one row per request** to `RateLimitHit`, always in Postgres, even when Upstash is configured (cleaned by the cron, up to 10 000 rows per run).
+2. **The availability cache is per instance** and still reads `CacheVersion` from the DB on every poll; it saves the grid computation, not the round trip.
+3. **Only PGlite runs in the default `npm test`**, and SEC-48 shows PGlite can accept SQL that real Postgres rejects. CI runs `test:realdb`, but local runs should too before a release.
+4. **An OTP WhatsApp send that answers after the 5 s deadline** is logged `FAILED` even if WhatsApp later delivers it; the customer may receive the same code by both WhatsApp and SMS (harmless).
+5. **Refund reconciliation trusts Razorpay's refund list** right after a timeout (after a 1-minute grace period). A refund that appears in the list later than that would be retried; Razorpay's guidance is that refunds are listed immediately.
 
 ### Not done or not verified
 
@@ -1388,7 +1391,6 @@ The first draft of this document found four defects; fixing them exposed a fifth
 
 | ID | Risk |
 |---|---|
-| SEC-29 | Anyone can lock an admin email out for 15 minutes by failing logins 5 times |
 | SEC-30 | CSP keeps `style-src 'unsafe-inline'` |
 | SEC-31 | Anyone with a booking code can trigger an OTP to that booking's phone (bounded by limits and caps) |
 | SEC-24 (info) | Cron endpoints are open in development when `CRON_SECRET` is unset |
