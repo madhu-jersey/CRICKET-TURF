@@ -56,7 +56,11 @@ NEXT_PUBLIC_SITE_URL=https://YOUR_DOMAIN npm run cf:deploy
 - A new empty database also needs the venue rows (sports, courts, hours, starting prices, business details):
   `DATABASE_URL=… npm run venue:setup` (does nothing if already set up; never adds demo data).
   **Never run `db:seed` on the live database.** It adds demo logins and fake bookings.
-- Cloudflare **Workers Paid** ($5/month) is needed: password hashing (bcrypt) and page rendering use more than the free plan's 10 ms CPU per request.
+- The account is on the Cloudflare **Workers Free** plan (expected traffic: at most ~10 people at once).
+  - Pages use about 50–500 ms CPU and a login about 300 ms (bcrypt), well over the free plan's 10 ms per request.
+  - Cloudflare tolerated this in testing, but it can stop a request at any time; the visitor then sees an "error 1102" page.
+  - Upgrade to **Workers Paid** ($5/month: 30 s CPU, 10 M requests) if staff or customers report error 1102, or if the Worker's logs show "exceeded CPU".
+  - Upgrading takes a couple of minutes and the site keeps running.
 
 ## Going live, step by step
 
