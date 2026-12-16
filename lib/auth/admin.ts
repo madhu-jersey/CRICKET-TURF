@@ -16,7 +16,7 @@ import { AppError } from "@/lib/errors";
 import { randomToken, safeEqual, sha256Hex, signToken, verifyToken } from "@/lib/security";
 import { hitRateLimit } from "@/lib/ratelimit";
 import { audit } from "@/lib/audit";
-import { admin2faRequired, bcryptCost, ensureRecoveryCodes, issueAdminCode, verifyAdminCode, verifyRecoveryLogin } from "@/lib/auth/admin-core";
+import { admin2faRequired, bcryptCost, checkLoginLimits, ensureRecoveryCodes, issueAdminCode, verifyAdminCode, verifyRecoveryLogin } from "@/lib/auth/admin-core";
 import type { AdminRole, AdminUser } from "@/db/schema";
 
 export { bcryptCost };
@@ -35,12 +35,6 @@ export type AdminContext = {
 // Compared against when the email does not exist, so response timing does not reveal valid emails.
 let dummyHash: string | undefined;
 const getDummyHash = () => (dummyHash ??= bcrypt.hashSync("not-a-real-password", bcryptCost()));
-
-async function checkLoginLimits(email: string, ip: string) {
-  const okIp = await hitRateLimit(`admin-login-ip:${ip}`, 20, 15 * 60_000);
-  const okEmail = await hitRateLimit(`admin-login:${email}`, 5, 15 * 60_000);
-  if (!okIp || !okEmail) throw new AppError("RATE_LIMITED", "Too many login attempts. Try again in 15 minutes.");
-}
 
 /** Trusted 2FA device for one admin (signed, httpOnly, 30 days; revoked by bumping AdminUser.trustEpoch). */
 function adminTrustValid(token: string | undefined, admin: Pick<AdminUser, "id" | "trustEpoch">) {
@@ -67,13 +61,14 @@ export type LoginResult = { done: true; role: AdminRole; mustChangePassword: boo
 /** Step 1: password. Returns a session (2FA off or trusted device) or a 2FA challenge. */
 export async function loginAdmin(email: string, password: string, ip: string, opts: { trustDevice?: boolean } = {}): Promise<LoginResult> {
   const normalized = email.trim().toLowerCase();
-  await checkLoginLimits(normalized, ip);
   const db = await getDb();
   const [user] = await db.select().from(schema.adminUsers).where(eq(schema.adminUsers.email, normalized));
+  const trustCookie = (await cookies()).get(ADMIN_TRUST_COOKIE)?.value;
+  await checkLoginLimits(normalized, ip, !!user && adminTrustValid(trustCookie, user));
   const valid = await bcrypt.compare(password, user?.passwordHash ?? getDummyHash());
   if (!user || !valid || !user.isActive) throw new AppError("UNAUTHORIZED", "Incorrect email or password.");
 
-  const trusted = adminTrustValid((await cookies()).get(ADMIN_TRUST_COOKIE)?.value, user);
+  const trusted = adminTrustValid(trustCookie, user);
   if (!admin2faRequired() || trusted) {
     await createSession(user, ip, trusted ? "trusted-device" : "password");
     return { done: true, role: user.role, mustChangePassword: user.mustChangePassword };

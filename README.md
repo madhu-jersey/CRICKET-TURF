@@ -19,7 +19,8 @@ Open http://localhost:3000. With no `DATABASE_URL`, the app uses **PGlite** — 
 - **New-customer offer:** a mobile number's first online booking gets 10% off (set the % or turn it off in Admin → Settings). It's applied on the server after OTP verification, **once per mobile number and once per phone/browser** (a device-ID cookie), so a new number typed on a phone that already used the offer gets no discount. It's given back only if that discounted hold expires unpaid. Note: websites can't read hardware IDs, so clearing browser data or switching browsers looks like a new phone.
 - **Book a slot:** the OTP code appears on screen (demo banner) and in the server log. The mock checkout has **Simulate success / Simulate failure** buttons.
 - **Admin:** http://localhost:3000/admin, sign in as `owner@demo.com` / `Demo@1234` (or `staff@demo.com` / `Demo@1234` for the staff role).
-- **Message outbox:** `/admin/messages` shows every WhatsApp/OTP message that *would* be sent.
+- **Staff dashboard:** staff see **Today**, **New booking** and **Find**; the owner also sees **Money** and **Settings**. Technical settings, the message history (every WhatsApp/OTP message that *would* be sent, at `/admin/messages`) and the activity log are under Settings → Advanced.
+- **Install as an app:** on a phone or computer, open `/admin` and tap **Install app** (iPhone: Share → Add to Home Screen). It opens straight to Today. The small service worker (`public/admin/sw.js`) only shows a "No internet" screen when offline and never stores pages or data.
 
 PGlite is single-process. Stop the dev server before running `npm run db:*` against it, and use a real Postgres (`DATABASE_URL`) for Vercel or any multi-instance deployment.
 
