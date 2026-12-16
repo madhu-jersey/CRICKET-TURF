@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "boundary-box-arena",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "boundary-box-arena" }],
+  // Image resizing for next/image and for gallery uploads (replaces sharp).
+  "images": { "binding": "IMAGES" },
+  // Pooled connection to the Supabase database. Create it with
+  //   npx wrangler hyperdrive create bba-db-direct --caching-disabled --connection-string="postgresql://bba_app:PASSWORD@db.PROJECT_REF.supabase.co:5432/postgres"
+  // (direct connection, not Supabase's pooler: Hyperdrive pools itself; caching off so slots and
+  // prices are never stale)
+  // and paste the id it prints here.
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "9c7abd05e0784871848494ecb68f0240" }],
+  // Timed jobs (were Vercel Cron): release unpaid holds every minute, send reminders every 15 min.
+  "triggers": { "crons": ["* * * * *", "*/15 * * * *"] },
+  "observability": { "enabled": true },
+  // Run next to the database (Supabase, AWS Mumbai). Without this, visitors can be served from a far
+  // data centre (e.g. Paris), and every database query crosses continents.
+  "placement": { "region": "aws:ap-south-1" },
+  // PGlite (local demo database) and sharp (Node image library) are never used on Workers.
+  "alias": {
+    "@electric-sql/pglite": "./cloudflare/unused.js",
+    "@electric-sql/pglite/contrib/btree_gist": "./cloudflare/unused.js",
+    "sharp": "./cloudflare/unused.js"
+  },
+  // Non-secret settings. Secrets (APP_SECRET, CRON_SECRET, Razorpay / WhatsApp keys …) are set with
+  //   npx wrangler secret put NAME
+  "vars": {
+    "APP_ENV": "production",
+    "DEMO_MODE": "true",
+    "PAYMENT_PROVIDER": "mock",
+    "MESSAGING_PROVIDER": "mock",
+    "OTP_PROVIDER": "mock",
+    "STORAGE_PROVIDER": "db",
+    "MESSAGE_LANGUAGE": "en"
+  }
+}

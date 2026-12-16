@@ -38,7 +38,7 @@ export function buildEvent(err: unknown, ctx: { method?: string; path?: string }
     timestamp: Date.now() / 1000,
     platform: "node",
     level: "error",
-    environment: process.env.VERCEL_ENV || process.env.NODE_ENV || "development",
+    environment: process.env.VERCEL_ENV || process.env.APP_ENV || process.env.NODE_ENV || "development",
     exception: { values: [{ type: e.name, value: scrub(e.message).slice(0, 1000), stacktrace: { frames: [] as unknown[] } }] },
     extra: { stack: scrub(e.stack ?? "").slice(0, 4000) },
     tags: { method: ctx.method ?? "", path: path ? scrub(path) : "" },

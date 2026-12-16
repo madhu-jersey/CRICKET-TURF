@@ -15,3 +15,8 @@ next-env.d.ts
 !.env.example
 
 .vercel
+
+# Cloudflare build output
+.open-next
+.wrangler
+.dev.vars*

@@ -132,6 +132,19 @@ Set `MESSAGING_PROVIDER=bsp`, `BSP_API_URL`, `BSP_API_KEY` (and `BSP_AUTH_HEADER
 - `OTP_PROVIDER=sms` uses the MSG91 Flow API: set `MSG91_AUTH_KEY` and `MSG91_OTP_TEMPLATE_ID` (a DLT-approved template with an `##otp##` variable).
 - The mock OTP is refused in production builds unless `DEMO_MODE=true`.
 
+## Deploying to Cloudflare (production)
+
+Production runs on Cloudflare Workers (OpenNext adapter) with Supabase Postgres through Hyperdrive.
+Config: `wrangler.jsonc`, `open-next.config.ts`, `cloudflare/worker.ts` (adds the cron jobs).
+
+```bash
+npx wrangler login
+NEXT_PUBLIC_SITE_URL=https://YOUR_DOMAIN npm run cf:deploy   # Windows without Developer Mode: npm run cf:build:windows && npx wrangler deploy
+```
+
+Setup, secrets, the pre-launch mode and the Razorpay / WhatsApp go-live steps are in
+[docs/HANDOVER.md](docs/HANDOVER.md).
+
 ## Deploying to Vercel
 
 **Before every deploy:** `npm run release:check` must pass locally (typecheck, both database suites, races, Playwright). See [Tests](#tests).

@@ -4,10 +4,13 @@
  * - DATABASE_URL unset → embedded Postgres (PGlite, a real Postgres compiled to WASM) stored in
  *   PGLITE_DIR (default ./node_modules/.cache/bba-pglite). It is migrated and seeded automatically on first use, so the
  *   demo runs with zero setup. PGlite is single-process: use DATABASE_URL for Vercel/production.
+ * - On Cloudflare Workers → the HYPERDRIVE binding (pooled connection to Supabase). A socket can't be
+ *   shared between Worker requests, so each request gets its own client, closed when it finishes.
  */
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 import { runMigrations } from "./migrate";
+import { cloudflareContext, onCloudflare } from "@/lib/platform";
 
 /** Inside node_modules/.cache so the dev server's file watcher ignores it. */
 export const DEFAULT_PGLITE_DIR = "./node_modules/.cache/bba-pglite";
@@ -21,8 +24,29 @@ type Holder = { db?: Promise<DB>; override?: DB; close?: () => Promise<void> };
 const g = globalThis as unknown as { __bbaDb?: Holder };
 const holder: Holder = (g.__bbaDb ??= {});
 
+/** One client per Worker request, keyed on that request's execution context. */
+const perRequest = new WeakMap<object, Promise<DB>>();
+
+async function cloudflareDb(): Promise<DB> {
+  const { env, ctx } = await cloudflareContext();
+  let db = perRequest.get(ctx);
+  if (!db) {
+    const url = env.HYPERDRIVE?.connectionString ?? process.env.DATABASE_URL;
+    if (!url) throw new Error("No database: add the HYPERDRIVE binding (or DATABASE_URL) to the Worker");
+    db = (async () => {
+      const { default: postgres } = await import("postgres");
+      const { drizzle } = await import("drizzle-orm/postgres-js");
+      const client = postgres(url, { max: 5, prepare: false, fetch_types: false });
+      return drizzle(client, { schema });
+    })();
+    perRequest.set(ctx, db);
+  }
+  return db;
+}
+
 export async function getDb(): Promise<DB> {
   if (holder.override) return holder.override;
+  if (onCloudflare()) return cloudflareDb();
   holder.db ??= connect().catch((e) => {
     holder.db = undefined;
     throw e;
